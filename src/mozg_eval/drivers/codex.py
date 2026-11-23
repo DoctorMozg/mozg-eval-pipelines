@@ -192,7 +192,7 @@ class CodexStream:
             case "mcp_tool_call":
                 name, input = f"{item.server}.{item.tool}", {"arguments": item.arguments}
             case "web_search":
-                name, input = "web_search", {"query": item.query}
+                kind, name, input = "web_search", "web_search", {"query": item.query}
             case "collab_tool_call":
                 # spawn_agent names no agent type, so there is no subagent to report by name.
                 kind = "subagent" if item.tool == "spawn_agent" else "other"
@@ -263,8 +263,8 @@ class CodexDriver:
         hooks="native",
         usage="tokens",
         isolation="home",
-        tools=["shell", "edit", "subagent"],
-        tool_input=["shell"],
+        tools=["shell", "edit", "subagent", "web_search"],
+        tool_input=["shell", "web_search"],
         harness=["instructions", "skills", "agents", "hooks", "mcp", "plugins"],
     )
 

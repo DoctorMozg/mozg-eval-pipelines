@@ -321,9 +321,9 @@ class TestGraders:
 
     def test_unknown_tool_is_an_error(self, convert: Convert) -> None:
         data = case_11([routing("fires", "render")], tags=["fire"])
-        data["execution"]["allowed_tools"] = ["WebFetch"]
+        data["execution"]["allowed_tools"] = ["NotebookEdit"]
 
-        with pytest.raises(CaseImportError, match="WebFetch"):
+        with pytest.raises(CaseImportError, match="NotebookEdit"):
             convert(data)
 
 
@@ -338,6 +338,12 @@ class TestCaseFields:
             "timeout_s": 240,
             "runs": 3,
         }
+
+    def test_web_tools_become_web_kinds(self, convert: Convert) -> None:
+        data = case_11([routing("fires", "render")], tags=["fire"])
+        data["execution"]["allowed_tools"] = ["Agent", "WebSearch", "WebFetch"]
+
+        assert convert(data).case["execution"]["tools"] == ["subagent", "web_search", "web_fetch"]
 
     def test_empty_allowed_tools_stay_empty(self, convert: Convert) -> None:
         data = case_11([routing("fires", "render")], tags=["fire"])

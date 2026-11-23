@@ -40,6 +40,8 @@ CLAUDE_TOOLS: dict[ToolKind, str] = {
     "grep": "Grep",
     "shell": "Bash",
     "ask_user": "AskUserQuestion",
+    "web_search": "WebSearch",
+    "web_fetch": "WebFetch",
 }
 CLAUDE_TOOL_KINDS: dict[str, ToolKind] = {name: kind for kind, name in CLAUDE_TOOLS.items()}
 

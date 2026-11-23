@@ -42,6 +42,8 @@ OPENCODE_TOOLS: dict[str, ToolKind] = {
     "skill": "skill",
     "subagent": "subagent",
     "question": "ask_user",
+    "websearch": "web_search",
+    "webfetch": "web_fetch",
 }
 # The permission action that gates each tool kind; write and patch are edits.
 _ACTIONS: dict[ToolKind, str] = {
@@ -54,6 +56,8 @@ _ACTIONS: dict[ToolKind, str] = {
     "grep": "grep",
     "shell": "shell",
     "ask_user": "question",
+    "web_search": "websearch",
+    "web_fetch": "webfetch",
 }
 _SLASH = re.compile(r"^/[a-z0-9-]+:([a-z0-9-]+)(?:\s+|$)")
 

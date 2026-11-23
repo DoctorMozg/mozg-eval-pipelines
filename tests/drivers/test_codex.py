@@ -133,6 +133,13 @@ class TestNormalize:
             End(status="error", reason="quota"),
         ]
 
+    def test_web_search_is_a_web_search_tool_call(self) -> None:
+        events = completed(CodexStream(10), id="w", type="web_search", query="rfc 6585 429")
+
+        assert events[0] == ToolCall(
+            id="w", kind="web_search", name="web_search", input={"query": "rfc 6585 429"}
+        )
+
     def test_spawn_agent_is_a_subagent_tool_call_without_a_name(self) -> None:
         events = completed(
             CodexStream(10),

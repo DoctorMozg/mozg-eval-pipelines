@@ -249,6 +249,12 @@ class TestClaudeDriver:
         assert "--plugin-dir=/repo/plugins/mz-memory" in argv
         assert "--model=haiku" in argv
 
+    def test_web_kinds_offer_the_web_tools(self, run: Run, tmp_path: Path) -> None:
+        run(tools=["subagent", "web_search", "web_fetch"])
+        argv = recorded(tmp_path)["argv"]
+
+        assert [a for a in argv if a.startswith("--tools")] == ["--tools=Agent,WebSearch,WebFetch"]
+
     def test_background_agent_bills_the_session_total_once(self, run: Run) -> None:
         events = [e.payload for e in run(fixture=BACKGROUND_AGENT)]
 

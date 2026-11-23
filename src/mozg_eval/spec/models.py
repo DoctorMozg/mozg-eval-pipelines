@@ -16,7 +16,17 @@ SCHEMA = "mzeval/2"
 type CaseKind = Literal["fire", "near-miss", "gate", "behaviour", "trap"]
 # Canonical tool kinds; each driver maps its own tool names onto these.
 type ToolKind = Literal[
-    "skill", "subagent", "read", "write", "edit", "glob", "grep", "shell", "ask_user"
+    "skill",
+    "subagent",
+    "read",
+    "write",
+    "edit",
+    "glob",
+    "grep",
+    "shell",
+    "ask_user",
+    "web_search",
+    "web_fetch",
 ]
 # In a with/without-bundle (ablation) run, "both" graders count in both arms' scores and "with"
 # graders are reported as indicators only. Outside ablation runs every grader counts.

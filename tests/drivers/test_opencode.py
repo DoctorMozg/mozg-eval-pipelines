@@ -177,6 +177,15 @@ class TestOpenCodeDriver:
             {"action": "skill", "resource": "*", "effect": "allow"},
         ]
 
+    def test_web_kinds_allow_the_web_tools(self, run: Run, tmp_path: Path) -> None:
+        run(tools=["web_search", "web_fetch"])
+
+        assert config(tmp_path)["permissions"] == [
+            {"action": "*", "resource": "*", "effect": "deny"},
+            {"action": "webfetch", "resource": "*", "effect": "allow"},
+            {"action": "websearch", "resource": "*", "effect": "allow"},
+        ]
+
     def test_case_tool_rules_come_after_the_harness_rules(self, run: Run, tmp_path: Path) -> None:
         root = tmp_path / "harness"
         (root / "native" / "opencode").mkdir(parents=True)
