@@ -44,7 +44,7 @@ Not built yet:
 - Milestone 15, cutting the plugin repos over to `mzeval`, has not started.
 - Phase B and C, the results server (`serve`, trends UI, ingest, `remote run`), exist only in [docs/PROPOSAL.md](docs/PROPOSAL.md). `--push` has a client and no server to talk to yet.
 
-There is no tagged release yet. The binaries, and a tag to pin the Action to, come with the first `v*` tag.
+Pin the GitHub Action to a versioned tag. Standalone binaries are published on the [GitHub Releases page](https://github.com/DoctorMozg/mozg-eval-pipelines/releases).
 
 ## Install
 
@@ -256,7 +256,7 @@ Comparisons are paired per case. One run per case gets an exact McNemar test. Se
 ## CI
 
 ```yaml
-- uses: DoctorMozg/mozg-eval-pipelines@main   # pin a tag once one exists
+- uses: DoctorMozg/mozg-eval-pipelines@v0.1.0
   with:
     paths: evals
     driver: claude
