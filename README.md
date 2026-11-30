@@ -4,6 +4,8 @@
 
 A vendor-neutral eval runner for coding-agent setups. It tests a plugin or a whole harness (instructions, skills, subagents, hooks and MCP servers). One case file runs on Claude Code, Codex CLI, OpenCode and Pi and answers three questions: does the right skill fire (and stay silent on near-misses), does the agent do the job once it fires, and is the setup better than the agent without it. The CLI is `mzeval`. Python 3.13, MIT.
 
+<p align="center"><img src="assets/gifs/three-questions.gif" alt="Three questions one case file answers: trigger, task and uplift" width="100%"></p>
+
 ```yaml
 # tests/action-smoke/memory-note-fire/case.mzeval.yaml
 schema: mzeval/2
@@ -100,6 +102,8 @@ graders:
 drivers: { exclude: [pi] }
 ```
 
+<p align="center"><img src="assets/gifs/near-miss-routing.gif" alt="A near-miss case: the prompt mentions the changelog but belongs to release-check, so changelog-entry must not fire" width="100%"></p>
+
 - `expect.skill` is graded as labelled routing data. It feeds per-skill precision, recall and the confusion matrix.
 - `bundle` lists the plugin directories loaded for the case. `tools` are canonical kinds (`skill`, `subagent`, `read`, `write`, `edit`, `glob`, `grep`, `shell`, `ask_user`, `web_search`, `web_fetch`) and are the only tools the session gets. A driver without web tools (pi) offers none for the web kinds; Codex reports `web_search` calls but doesn't enforce the list. Leave `tools` out for the agent's default set, or write `tools: []` for none.
 - Counts are `min`/`max` (default `min: 1`). `arm: both | with` decides whether a grader counts in the without-bundle arm of an ablation. `weight`, `runs` (default 3), `max_turns` (10) and `timeout_s` (300) carry over from `claude plugin eval` 1.1.
@@ -111,6 +115,8 @@ drivers: { exclude: [pi] }
 ## Drivers
 
 Each trial runs in a temp HOME so your own skills, hooks and settings don't leak in. Claude trials also leave out your claude.ai connectors. A harness is written into that temp HOME, so it is the only setup the agent sees.
+
+<p align="center"><img src="assets/gifs/one-case-four-agents.gif" alt="One case file fans out to Claude Code, Codex CLI, OpenCode and Pi" width="100%"></p>
 
 | Agent       | `--driver` | How it runs                                                                     | Auth from the environment                                               |
 | ----------- | ---------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -156,6 +162,8 @@ mzeval plan evals/ --harness none --harness examples/harnesses/my-rules   # tria
 mzeval run evals/ --harness none --harness examples/harnesses/my-rules
 mzeval compare <run-id> --harness none --harness my-rules
 ```
+
+<p align="center"><img src="assets/gifs/harness-ab.gif" alt="The same prompt runs with no harness and with the my-rules harness, then mzeval compare pairs the results" width="100%"></p>
 
 [examples/cases/my-rules](examples/cases/my-rules) holds six cases built from those rules, such as short commit messages and secrets kept out of replies.
 
@@ -290,6 +298,8 @@ flowchart LR
 ```
 
 Graders never see vendor JSON, only canonical events. That is why a stored run can be regraded or re-judged without running the agent again.
+
+<p align="center"><img src="assets/gifs/pipeline.gif" alt="Pipeline: drivers feed events to graders and stats, then to stores, exit code, JUnit and report; rejudge regrades a stored run" width="100%"></p>
 
 ## Migrating from `claude plugin eval`
 
