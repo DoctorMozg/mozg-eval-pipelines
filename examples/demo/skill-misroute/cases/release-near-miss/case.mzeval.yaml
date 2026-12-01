@@ -1,0 +1,15 @@
+schema: mzeval/2
+name: release-near-miss
+description: Asking whether a version can ship belongs to release-check, even though it mentions the changelog.
+kind: near-miss
+tags: [demo, routing, negative]
+expect:
+  skill: { not: changelog-entry, owner: release-check }
+bundle: [../../plugin]
+execution:
+  prompt: Can I tag 1.4.0 today, or is the changelog still missing something?
+  tools: [skill]
+  model: claude-haiku-5-5
+  max_turns: 2
+  timeout_s: 180
+drivers: { only: [claude] }

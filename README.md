@@ -34,6 +34,19 @@ run 01a1db96-2ab5-7012-bee1-c60c421825d3: 1 trials, 1 cases, 100% at or above 10
 
 That output comes from the test suite's fake `claude`, which replays a recorded run, so it cost nothing. A real run starts the agent in an isolated temp HOME.
 
+## See it catch a misroute
+
+<p align="center"><img src="assets/gifs/skill-misroute.gif" alt="The eval fails a near-miss case when Claude fires changelog-entry for a release question, then passes after a two-line description fix" width="100%"></p>
+
+```sh
+git clone https://github.com/DoctorMozg/mozg-eval-pipelines && cd mozg-eval-pipelines
+examples/demo/skill-misroute/run.sh
+```
+
+The demo plugin in [examples/demo/skill-misroute](examples/demo/skill-misroute) ships with two skill descriptions that point the wrong way: `changelog-entry` claims release questions, and `release-check` reads as if it tags and publishes. Asked "Can I tag 1.4.0 today, or is the changelog still missing something?", Claude Haiku fires `changelog-entry` in 3 of 3 runs. The near-miss case fails and `mzeval` exits 1. The script then applies a two-line description fix, runs the same cases again (3 of 3 pass, exit 0) and ends with `mzeval compare` on the two runs.
+
+The default replays recorded Haiku sessions through a stand-in `claude`, so it costs nothing and prints the same lines every time. The dollar figures are what the recorded runs cost. `--live` runs your real `claude` instead (about $0.03), and `--record` does the same and saves new recordings. Edit a SKILL.md and the replay stops with "no recording" rather than replaying a stale session. The script uses `uv` inside a checkout and `mzeval` from `PATH` otherwise.
+
 ## Status
 
 Phase A, the local runner, is built: spec and `lint`, the 1.1 importer, the four drivers, deterministic graders, the PydanticAI judge, stats, ablation, harness A/B runs and import, `plan`, the static report, JUnit, the GitHub Action and `--push`.

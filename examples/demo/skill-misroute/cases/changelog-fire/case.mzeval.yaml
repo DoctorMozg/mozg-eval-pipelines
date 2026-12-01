@@ -1,0 +1,15 @@
+schema: mzeval/2
+name: changelog-fire
+description: A plain request to record a fix still routes to changelog-entry after the description is narrowed.
+kind: fire
+tags: [demo, routing, positive]
+expect:
+  skill: changelog-entry
+bundle: [../../plugin]
+execution:
+  prompt: Put the fix for the double discount on repeat customers in the changelog.
+  tools: [skill]
+  model: claude-haiku-5-5
+  max_turns: 2
+  timeout_s: 180
+drivers: { only: [claude] }

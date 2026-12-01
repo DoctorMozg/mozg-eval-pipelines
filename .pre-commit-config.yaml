@@ -16,6 +16,7 @@ repos:
         # Keep 1, 2, 3 numbering: milestones and questions are referred to by number.
         args: [--number]
         additional_dependencies:
+          - mdformat-frontmatter==2.1.2
           - mdformat-gfm
           - mdformat-tables
   - repo: https://github.com/astral-sh/ruff-pre-commit

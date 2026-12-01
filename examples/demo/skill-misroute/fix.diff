@@ -1,0 +1,20 @@
+--- plugin/skills/changelog-entry/SKILL.md
++++ plugin/skills/changelog-entry/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: changelog-entry
+-description: Handles anything to do with CHANGELOG.md, such as adding entries, reviewing what it says, or checking whether it is complete before a release.
++description: Adds an entry for a change to CHANGELOG.md. Use when the user asks to log, note or record a change, fix or feature in the changelog. Not for deciding whether a release is ready (use release-check).
+ ---
+
+ # Changelog entry
+--- plugin/skills/release-check/SKILL.md
++++ plugin/skills/release-check/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: release-check
+-description: Tags and publishes a release: bumps the version, creates the git tag and pushes it.
++description: Checks whether the project is ready to tag a release. Use when the user asks if a version can be tagged or released, or what is missing before a release. Not for writing changelog entries (use changelog-entry).
+ ---
+
+ # Release check
