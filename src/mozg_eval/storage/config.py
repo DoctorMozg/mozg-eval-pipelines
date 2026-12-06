@@ -6,7 +6,7 @@ import tomllib
 from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple, Self
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
 
 import sqlalchemy as sa
 from pydantic import ValidationError
@@ -61,7 +61,8 @@ def _file_root(url: str, store: str) -> Path:
     parsed = urlparse(url)
     if parsed.scheme != "file":
         raise ValueError(f"{store} store URL {url!r}: only file:// is supported so far")
-    return Path(unquote(parsed.path))
+    # The URL path alone loses the native drive on Windows.
+    return Path.from_uri(url)
 
 
 def open_stores(config: StorageConfig) -> Stores:
