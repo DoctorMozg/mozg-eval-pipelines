@@ -1,6 +1,7 @@
-______________________________________________________________________
-
-## name: release-check description: Checks whether the project is ready to tag a release. Use when the user asks if a version can be tagged or released, or what is missing before a release. Not for writing changelog entries (use changelog-entry).
+---
+name: release-check
+description: Checks whether the project is ready to tag a release. Use when the user asks if a version can be tagged or released, or what is missing before a release. Not for writing changelog entries (use changelog-entry).
+---
 
 # Release check
 
