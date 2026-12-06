@@ -6,8 +6,8 @@ build-backend = "hatchling.build"
 name = "mozg-eval"
 version = "0.1.0"
 description = "Vendor-neutral evals for coding-agent plugins and skills"
-license = "MIT"
-license-files = ["LICENSE"]
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.13"
 dependencies = [
   "alembic>=1.20.1,<2",

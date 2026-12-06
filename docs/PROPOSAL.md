@@ -15,7 +15,7 @@ makes the runner a thin executor with a local and a daemon mode, moves the judge
 and settles the UI on HTMX.
 
 Revision 4 closes the open questions: judges use API keys only (Anthropic, OpenAI, OpenRouter),
-isolation stays local-only with Docker later, the package is MIT `mozg-eval` with the `mzeval` CLI,
+isolation stays local-only with Docker later, the package is `mozg-eval` with the `mzeval` CLI,
 and cases stay in each plugin repo.
 
 Revision 5 drops the runner daemon: remote and scheduled runs go through CI (`workflow_dispatch`
@@ -902,7 +902,7 @@ Each milestone stays at or under 10 files and 400 changed lines, except mechanic
 - UI: **HTMX + Vega-Lite**.
 - Isolation is **local-only first**; Docker isolation for Pi and OpenCode shell cases comes later.
 - Judges use **API keys only** (Anthropic, OpenAI, OpenRouter), never subscription logins.
-- **MIT** licence, PyPI package `mozg-eval`, CLI `mzeval`.
+- **Apache-2.0** licence, PyPI package `mozg-eval`, CLI `mzeval`.
 - Cases **stay in each plugin repo**; mozg-eval is the tool, not the case store.
 - Remote and scheduled runs go **through CI** (`workflow_dispatch`, `on: schedule`); no runner
   daemon of our own for now (2026-11-14).

@@ -2,7 +2,7 @@
 
 # mozg-eval
 
-A vendor-neutral eval runner for coding-agent setups. It tests a plugin or a whole harness (instructions, skills, subagents, hooks and MCP servers). One case file runs on Claude Code, Codex CLI, OpenCode and Pi and answers three questions: does the right skill fire (and stay silent on near-misses), does the agent do the job once it fires, and is the setup better than the agent without it. The CLI is `mzeval`. Python 3.13, MIT.
+A vendor-neutral eval runner for coding-agent setups. It tests a plugin or a whole harness (instructions, skills, subagents, hooks and MCP servers). One case file runs on Claude Code, Codex CLI, OpenCode and Pi and answers three questions: does the right skill fire (and stay silent on near-misses), does the agent do the job once it fires, and is the setup better than the agent without it. The CLI is `mzeval`. Python 3.13, Apache-2.0.
 
 <p align="center"><img src="assets/gifs/three-questions.gif" alt="Three questions one case file answers: trigger, task and uplift" width="100%"></p>
 
@@ -335,4 +335,4 @@ CI (`.github/workflows/ci.yml`) runs the same two commands. Binaries build with 
 
 ## License
 
-[MIT](LICENSE)
+[Apache-2.0](LICENSE)
