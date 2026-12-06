@@ -74,6 +74,81 @@ jobs:
           path: ${{ steps.package.outputs.file }}
           if-no-files-found: error
 
+  dist:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv build
+      - name: Check the PyPI metadata
+        run: uvx twine@7.0.0 check --strict dist/*
+      - name: Verify the wheel installs and runs
+        run: uv run --isolated --no-project --with dist/*.whl mzeval --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-dist
+          path: dist/
+          if-no-files-found: error
+
+  # The binary job checks the tag against the package version, so the registries wait for it.
+  pypi:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [dist, binary]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/mozg-eval/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@aef6c9b6e301dc803e1bc9133e9ce67ae9b0906b # v1.14.3
+
+  npm:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: binary
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/mozg-eval
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or newer.
+      - run: npm install -g npm@11.21.3
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mzeval-*
+          path: binaries
+          merge-multiple: true
+      - run: node scripts/npm-packages.mjs "${GITHUB_REF_NAME#v}" binaries npm-out
+      - name: Publish platform packages, then the launcher
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for dir in npm-out/@doctormozg/* npm-out/mozg-eval; do
+            name=$(node -p "require('./$dir/package.json').name")
+            # A rerun after a partial failure skips what already went out.
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already published"
+              continue
+            fi
+            npm publish "$dir"
+          done
+
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: binary

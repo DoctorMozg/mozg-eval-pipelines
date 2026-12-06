@@ -25,3 +25,12 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.3
       - run: uv sync --frozen
       - run: uv run --frozen pytest
+
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node --test tests/npm/*.test.mjs

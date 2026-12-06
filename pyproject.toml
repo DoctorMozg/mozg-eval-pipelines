@@ -1,11 +1,12 @@
 [build-system]
-requires = ["hatchling>=1.33,<2"]
+requires = ["hatchling>=1.33,<2", "hatch-fancy-pypi-readme>=25.1,<26"]
 build-backend = "hatchling.build"
 
 [project]
 name = "mozg-eval"
-version = "0.2.0"
+version = "0.2.1"
 description = "Vendor-neutral evals for coding-agent plugins and skills"
+dynamic = ["readme"]
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.13"
@@ -19,6 +20,11 @@ dependencies = [
   "sqlalchemy>=2.1.8,<3",
   "typer>=0.29,<0.30",
 ]
+
+[project.urls]
+Homepage = "https://github.com/DoctorMozg/mozg-eval-pipelines"
+Releases = "https://github.com/DoctorMozg/mozg-eval-pipelines/releases"
+Issues = "https://github.com/DoctorMozg/mozg-eval-pipelines/issues"
 
 [project.scripts]
 mzeval = "mozg_eval.cli:app"
@@ -34,6 +40,23 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mozg_eval"]
+
+[tool.hatch.build.targets.sdist]
+# The GIFs and agent configs serve the GitHub page; tests still need examples/.
+exclude = ["/assets", "/.claude", "/.github", "/.impeccable"]
+
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }]
+
+# pypi.org can't resolve repo-relative links and images, so point them at GitHub.
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\(((?!https?://|#)[^)\s]+)\)'
+replacement = '](https://github.com/DoctorMozg/mozg-eval-pipelines/blob/main/\1)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = 'src="((?!https?://)[^"]+)"'
+replacement = 'src="https://raw.githubusercontent.com/DoctorMozg/mozg-eval-pipelines/main/\1"'
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-config --strict-markers"

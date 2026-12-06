@@ -62,9 +62,17 @@ Pin the GitHub Action to a versioned tag. Standalone binaries are published on t
 
 ## Install
 
+From PyPI, with Python 3.13 or newer:
+
 ```sh
-uv tool install git+https://github.com/DoctorMozg/mozg-eval-pipelines
+uv tool install mozg-eval   # or: pipx install mozg-eval
 mzeval --version
+```
+
+From npm, with no Python needed. The package pulls in the prebuilt binary for your platform:
+
+```sh
+npm install -g mozg-eval    # or once: npx mozg-eval --help
 ```
 
 From source:
@@ -80,6 +88,8 @@ Each GitHub release includes single-file PyApp binaries with Python and the lock
 - Linux x86_64, glibc 2.35 or newer.
 - macOS arm64 and x86_64, unsigned. Run `xattr -d com.apple.quarantine <binary>` after download.
 - Windows x86_64.
+
+The npm package installs the same binaries. Alpine and other musl distributions have none, so install from PyPI there.
 
 ## Quick start
 
@@ -325,7 +335,7 @@ Comparisons are paired per case. One run per case gets an exact McNemar test. Se
 ## CI
 
 ```yaml
-- uses: DoctorMozg/mozg-eval-pipelines@v0.2.0
+- uses: DoctorMozg/mozg-eval-pipelines@v0.2.1
   with:
     paths: evals
     driver: claude
@@ -385,15 +395,16 @@ The importer reads 1.1 `case.yaml` files and writes `case.mzeval.yaml` next to t
 uv sync --frozen
 uv run --frozen pre-commit run --all-files   # mdformat, ruff, mypy --strict
 uv run --frozen pytest
+node --test tests/npm/*.test.mjs              # npm launcher and package layout
 ```
 
-The CI workflow has separate `lint` and `test` jobs. The release workflow runs both jobs, builds each PyApp binary, and exercises the CLI with fixtures before publishing. A manual run builds and verifies the artifacts. Only a pushed tag matching the package version publishes a release.
+The CI workflow has separate `lint`, `test` and `npm` jobs. The release workflow runs them, builds each PyApp binary and the wheel, and exercises the CLI with fixtures before publishing. A manual run builds and verifies the artifacts. Only a pushed tag matching the package version publishes: the GitHub release, PyPI and npm, all through trusted publishing with no stored tokens. `scripts/npm-packages.mjs` turns the binaries into the `mozg-eval` npm package and one `@doctormozg/mozg-eval-<platform>` package per binary.
 
 Build and test a binary locally by substituting your target triple and the current package version.
 
 ```sh
 scripts/build-pyapp.sh x86_64-unknown-linux-gnu
-bash scripts/smoke-pyapp.sh dist/mzeval-0.2.0-x86_64-unknown-linux-gnu 0.2.0
+bash scripts/smoke-pyapp.sh dist/mzeval-0.2.1-x86_64-unknown-linux-gnu 0.2.1
 ```
 
 ## License
