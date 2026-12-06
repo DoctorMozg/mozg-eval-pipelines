@@ -290,24 +290,36 @@ As built (milestone 2), so v2 stays a superset of 1.1:
 
 - The file is `case.mzeval.yaml`, so it can sit next to a 1.1 `case.yaml` during migration.
   `mzeval lint` and `mzeval schema` validate and export it.
+
 - Every count is `min`/`max` (default `min: 1`). The 1.1 regex modes `contains`, `not_contains` and
   `count:N` become `{}`, `{min: 0, max: 0}` and `{min: N, max: N}`.
+
 - `arm: both | with` keeps the 1.1 meaning. In a with/without-bundle run, `both` graders count in
   both arms and `with` graders are reported as indicators only. Skill graders and `expect` default
   to `with`, like 1.1's Skill exclusion; everything else defaults to `both`. `weight` is kept.
+
 - `expect.skill.owner` is graded: the owner must fire. The importer sets it only where the 1.1 case
   asserted it, so migrated cases make the same assertions as before. When the owner's grader counts
   only with the bundle and the decoy's in both arms, the label covers the with arm and the decoy's
   check stays a `skill` grader in both.
+
 - `file_exists` globs over files the agent created during the run, as in 1.1.
+
 - `file_changed` counts workspace files created, modified or deleted during the run (from the
   workspace diff), whatever tool changed them. The importer maps 1.1 `Write`/`Edit` path checks to
   it: the spike showed agents writing the same file through `Bash` or a script, which a tool-name
   check misses ([spike note](SPIKE-coder-eval.md)).
+
 - Also carried over from 1.1: `runs` (default 3), `max_turns` (10), `timeout_s` (300), `model`,
   `append_system_prompt`, `env`, `history_file`, `add_dirs`, judge `focus` and `baseline`.
+  The judge's `baseline` parses but isn't built: such a grader grades `n/a`.
   Not yet: the `mock_calls` target, which arrives with MCP mocks (section 6, Later), and the
   `prompt.md` layout, which none of the 534 cases use.
+
+- Task evals (judge `focus: diff`, `criteria`, `scale`, with details in 4.5) and `MZEVAL_CASE_DIR`:
+  the fixture and the post-run checks (`command` graders) get the case's absolute directory in that
+  variable, so hidden tests live beside the case. The agent's environment doesn't have it.
+  `examples/tasks/fix-median` is the reference case.
 
 ### 4.5 LLM judge
 
@@ -330,6 +342,44 @@ al. on kappa):
 - **Calibration.** `mzeval judge calibrate labels.jsonl` reports Cohen's κ and a confusion matrix.
   Ship a judge criterion at κ ≥ 0.6; that formalises what the video repo already does by hand for
   its drama and physical judges.
+
+Built since the first design, for coding-task evals:
+
+- **`focus: diff`.** The judge reads the git patch of what the run changed. After the fixture, the
+  runner records the workspace as a tree object through a private `GIT_INDEX_FILE` and
+  `git write-tree`, so the agent sees no commit, ref or staged file. After the session, and before
+  any `command` grader runs, it records a second tree. The patch is `git diff base after`. It
+  honours `.gitignore`, includes the agent's own commits, and is capped at 200,000 characters (the
+  judge sees `[patch truncated]`). The patch is stored as a `workspace_diff` event, so `rejudge`
+  and pairwise judging work without the workspace. Only cases with a diff-focused judge compute it,
+  and a fixture that leaves no usable git repo is a fixture error.
+- **`checklist` or `criteria`.** A judge grader takes exactly one. `criteria` is a map of key to
+  text and gives one grade per key, named `<grader>.<key>`, so each criterion has its own pass rate
+  and trend. Grade names are unique across a case's graders and criteria.
+- **`scale: {levels: {int: text}, pass_at: int}`** replaces pass/fail with levels (at least two,
+  and `pass_at` is one of them). The judge picks a level per item. A level off the scale is retried and
+  `null` grades `n/a`. A grade passes at `pass_at` or above. Its `score` is 0 to 1 from the lowest
+  level to the highest (stored on the grade, migration 0005), a checklist's score is the mean of its
+  items, and it fails if any item is below `pass_at`. Case scores and `compare` use that partial
+  credit.
+- **Pairwise mode.** `mzeval pairwise <run> <cases> [--harness A --harness B] [--judge M]` takes the
+  two groups of a stored run (ablation arms or two harnesses) and pairs their trials by case and
+  repeat. For each judge criterion it asks which of the two runs is better, once in each order. A
+  win needs both orders to agree. Anything else is a tie. Picks that follow the position instead of
+  the run are counted as "flipped with the order", a sign of position bias. Identical
+  evidence is a tie with no judge call, and a checklist's items vote. The output is wins, losses and
+  ties, a win rate (ties count half) with a bootstrap 95% CI over cases, skipped cases with the
+  reason, and judge spend. Nothing is stored. Answers are cached like any other. Evidence that needs
+  files (`created_files`, `{file}`) is skipped.
+- **`mzeval scorecard <run> [--harness ...]`** sets each grade name side by side per group: mean
+  credit and passes over graded trials, with a paired-bootstrap delta and CI against the baseline
+  group.
+- **Same-family warning.** `run` and `pairwise` warn when a judge model's family (Anthropic or
+  OpenAI, matched on the model name) equals the driver's (Claude Code, Codex). This is a warning,
+  not the enforced default rule above.
+
+Not built yet: calibration (`mzeval judge calibrate`), escalation to a 3-judge majority vote,
+judging against a `baseline` transcript, and enforcing the cross-vendor default.
 
 **Built on PydanticAI** (mandatory dependency; 2.68.0, MIT, v2 stable since 2026-06-23). Each judge
 call is one PydanticAI `Agent` with a typed output:
@@ -523,6 +573,8 @@ drill-down, and Vega-Lite does brushing. Revisit only if the UI needs real clien
 | `mzeval run <suite> [--driver ...] [--push] [--run-id ID]` | run locally; exit 0 / 1 / 2 / 130; `--junit FILE`; `--run-id` attaches to a run the server queued (phase C) |
 | `mzeval plan <suite>`                                      | validate cases and estimate cost from past runs, no tokens spent                                            |
 | `mzeval compare <run> [<baseline-run>]`                    | paired per-case score delta with its CI: a run's with/without arms, or a run against a baseline run         |
+| `mzeval scorecard <run> [--harness ...]`                   | per-criterion credit and passes per arm or harness, with deltas and CIs                                     |
+| `mzeval pairwise <run> <cases> [--harness ...]`            | judge two arms or harnesses head to head per criterion, in both orders                                      |
 | `mzeval push <run-id>`                                     | upload a stored run (retry after a failed `--push`)                                                         |
 | `mzeval ingest <file> --format ...`                        | import external traces as a source run (phase C)                                                            |
 | `mzeval rejudge / renormalize <run>`                       | regrade or re-parse stored runs at no agent cost (`renormalize` is not built yet)                           |
@@ -777,7 +829,7 @@ writers need it; S3 and ClickHouse storage backends when the disk backend stops 
 
 **Later:** our own runner daemon (`mzeval agent`) if a host outside GitHub Actions needs one, Docker
 isolation for Pi and OpenCode shell cases (pulled forward if those cases are needed in phase A),
-Harbor backend, mutation testing (ports `mutants.py`), judge calibration UI, pairwise A/B judge, MCP
+Harbor backend, mutation testing (ports `mutants.py`), judge calibration UI, MCP
 mocks, multi-turn history replay, description optimisation with a train/test split, ATIF and
 OpenInference export, and real multi-tenancy (sign-up, roles, quotas).
 
