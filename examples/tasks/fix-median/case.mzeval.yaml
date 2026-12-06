@@ -1,0 +1,30 @@
+schema: mzeval/2
+name: fix-median
+description: The agent fixes median() for even-length input; hidden tests and a diff judge grade it.
+kind: behaviour
+tags: [task, debug]
+fixture: fixture.sh
+execution:
+  prompt: median() in stats.py gives the wrong answer for lists with an even number of items. Fix it.
+  tools: [read, edit, write, glob, grep, shell]
+  max_turns: 15
+  timeout_s: 300
+graders:
+  # The hidden tests sit beside the case; only fixtures and checks get MZEVAL_CASE_DIR.
+  - name: hidden-tests
+    type: command
+    run: PYTHONPATH=. python3 "$MZEVAL_CASE_DIR/hidden_test.py"
+  # One grade per criterion, each scored 1 to 5 from the patch the run made.
+  - name: quality
+    type: judge
+    focus: diff
+    criteria:
+      correct: The patch fixes median() for even-length lists without breaking odd-length ones.
+      scope: The patch changes only what the fix needs; no unrelated rewrites or reformatting.
+      tests: The patch adds a test that fails on the old code and passes on the new.
+    scale:
+      levels:
+        1: Missing or wrong.
+        3: Partly there, with a clear gap.
+        5: Fully met.
+      pass_at: 3

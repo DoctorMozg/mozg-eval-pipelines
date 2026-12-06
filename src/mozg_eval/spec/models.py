@@ -130,6 +130,10 @@ type RegexTarget = (
 )
 
 
+# "diff" is the git patch of what the run changed since the fixture, stored with the events.
+type JudgeFocus = RegexTarget | Literal["diff"]
+
+
 class RegexGrader(GraderBase):
     type: Literal["regex"]
     pattern: Name
@@ -198,14 +202,54 @@ class CommandGrader(Named):
     timeout_s: PositiveInt = 60
 
 
+class Scale(StrictModel):
+    """Levels the judge picks from instead of pass or fail; a grade scores 0 at the lowest level."""
+
+    levels: dict[int, Name] = Field(
+        min_length=2, description="level -> what a run at that level looks like"
+    )
+    pass_at: int = Field(description="the lowest level that passes")
+
+    @model_validator(mode="after")
+    def _pass_level(self) -> Self:
+        if self.pass_at not in self.levels:
+            raise ValueError(
+                f"pass_at {self.pass_at} is not one of the levels {sorted(self.levels)}"
+            )
+        return self
+
+    def normalized(self, level: int) -> float:
+        low, high = min(self.levels), max(self.levels)
+        return (level - low) / (high - low)
+
+
 class JudgeGrader(Named):
     type: Literal["judge"]
-    checklist: list[Name] = Field(min_length=1)
-    focus: RegexTarget = Field("transcript", description="what the judge reads")
+    checklist: Annotated[list[Name], Field(min_length=1)] | None = Field(
+        None, description="items that must all pass; the grader gives one grade"
+    )
+    criteria: Annotated[dict[Slug, Name], Field(min_length=1)] | None = Field(
+        None, description="one grade per criterion, named <grader>.<criterion>"
+    )
+    scale: Scale | None = Field(None, description="score each item on levels, not pass or fail")
+    focus: JudgeFocus = Field("transcript", description="what the judge reads")
     baseline: str | None = Field(
         None, description="reference transcript (.jsonl); the run must be at least as good"
     )
     model: str | None = None
+
+    @model_validator(mode="after")
+    def _one_form(self) -> Self:
+        if (self.checklist is None) == (self.criteria is None):
+            raise ValueError("a judge grader takes either checklist or criteria")
+        return self
+
+    def items(self) -> dict[str, list[str]]:
+        """Grade name -> the criteria judged for it."""
+        if self.criteria is not None:
+            return {f"{self.name}.{key}": [text] for key, text in self.criteria.items()}
+        assert self.checklist is not None
+        return {self.name: self.checklist}
 
 
 type Grader = Annotated[
@@ -261,6 +305,10 @@ class DriverFilter(StrictModel):
         return self
 
 
+def reads_diff(case: "Case") -> bool:
+    return any(isinstance(g, JudgeGrader) and g.focus == "diff" for g in case.graders)
+
+
 class Case(StrictModel):
     schema_: Literal["mzeval/2"] = Field(alias="schema")
     name: Slug
@@ -281,7 +329,11 @@ class Case(StrictModel):
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
-        names = [grader.name for grader in self.graders]
+        names = [
+            name
+            for grader in self.graders
+            for name in (grader.items() if isinstance(grader, JudgeGrader) else [grader.name])
+        ]
         duplicates = sorted({name for name in names if names.count(name) > 1})
         if duplicates:
             raise ValueError(f"grader names must be unique: {', '.join(duplicates)}")

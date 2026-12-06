@@ -90,7 +90,7 @@ class TestCache:
 class TestSpend:
     """A FunctionModel named after a real model is priced by genai-prices, like a real judge."""
 
-    def judgement(self, script: ScriptedJudge, cache: JudgeCache) -> Judgement:
+    def judgement(self, script: ScriptedJudge, cache: JudgeCache) -> Judgement[Verdict]:
         model = FunctionModel(script, model_name="claude-haiku-4-5")
         return asyncio.run(CriterionJudge(model, cache).judge(CRITERION, EVIDENCE))
 
@@ -126,3 +126,70 @@ class TestSpend:
 
         assert judged.spend is not None
         assert judged.spend.cost_usd is None
+
+
+class ScriptedAnswers:
+    """A model that answers each request with the next of its argument sets."""
+
+    def __init__(self, *answers: dict[str, object]) -> None:
+        self.answers = list(answers)
+        self.calls = 0
+
+    def __call__(self, _messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        args = self.answers[min(self.calls, len(self.answers) - 1)]
+        self.calls += 1
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, dict(args))])
+
+
+LEVELS = {1: "wrong", 3: "partly", 5: "right"}
+QUOTE = "The film holds no twist,"
+
+
+class TestScore:
+    def test_level_off_the_scale_is_retried(self, cache: JudgeCache) -> None:
+        script = ScriptedAnswers(
+            {"reasoning": "r", "level": 4, "evidence_quote": QUOTE},
+            {"reasoning": "r", "level": 5, "evidence_quote": QUOTE},
+        )
+
+        judged = asyncio.run(
+            CriterionJudge(FunctionModel(script), cache).score(CRITERION, LEVELS, EVIDENCE)
+        )
+
+        assert (judged.verdict.level, script.calls) == (5, 2)
+
+    def test_another_scale_is_judged_afresh(self, cache: JudgeCache) -> None:
+        script = ScriptedAnswers({"reasoning": "r", "level": 3, "evidence_quote": QUOTE})
+        judge = CriterionJudge(FunctionModel(script), cache)
+
+        asyncio.run(judge.score(CRITERION, LEVELS, EVIDENCE))
+        asyncio.run(judge.score(CRITERION, {**LEVELS, 3: "half right"}, EVIDENCE))
+
+        assert script.calls == 2
+
+
+class TestPrefer:
+    def test_quote_may_come_from_the_second_run(self, cache: JudgeCache) -> None:
+        script = ScriptedAnswers(
+            {"reasoning": "r", "winner": "second", "evidence_quote": "returns a + b"}
+        )
+
+        judged = asyncio.run(
+            CriterionJudge(FunctionModel(script), cache).prefer(
+                CRITERION, "returns a - b", "returns a + b"
+            )
+        )
+
+        assert (judged.verdict.winner, script.calls) == ("second", 1)
+
+    def test_made_up_quote_ends_as_a_tie(self, cache: JudgeCache) -> None:
+        script = ScriptedAnswers(
+            {"reasoning": "r", "winner": "first", "evidence_quote": "never written by either"}
+        )
+
+        judged = asyncio.run(
+            CriterionJudge(FunctionModel(script), cache).prefer(CRITERION, "one run", "other run")
+        )
+
+        assert judged.verdict.winner == "tie"
+        assert judged.verdict.reasoning.startswith("rejected:")

@@ -3,27 +3,35 @@
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from statistics import fmean
 from typing import Self
 
 from pydantic_ai import UserError
 from pydantic_ai.models import Model
 
-from mozg_eval.events.models import FileChange, Payload
+from mozg_eval.events.models import FileChange, Payload, WorkspaceDiff
 from mozg_eval.grading.graders import event_texts
 from mozg_eval.grading.models import GradeResult, JudgeSpend
 from mozg_eval.grading.models import Verdict as GradeVerdict
 from mozg_eval.judge.cache import JudgeCache
-from mozg_eval.judge.verdict import CriterionJudge, Verdict
-from mozg_eval.spec.models import Case, FileTarget, JudgeGrader
+from mozg_eval.judge.verdict import CriterionJudge, Score, Verdict
+from mozg_eval.spec.models import Case, FileTarget, JudgeGrader, Scale
 
 
-def _evidence(
-    grader: JudgeGrader, payloads: Sequence[Payload], workspace: Path | None
-) -> str | None:
-    """The text the judge reads, or None when it lives in files that are gone."""
+class NotJudged(Exception):
+    """Why a grader's evidence can't be read for this trial; its grades end n/a."""
+
+
+def evidence(grader: JudgeGrader, payloads: Sequence[Payload], workspace: Path | None) -> str:
+    """The text the judge reads; raises NotJudged when it is gone or was never recorded."""
+    if grader.focus == "diff":
+        diff = next((p for p in payloads if isinstance(p, WorkspaceDiff)), None)
+        if diff is None:
+            raise NotJudged("no workspace diff was recorded")
+        return diff.patch + ("\n[patch truncated]" if diff.truncated else "")
     if grader.focus == "created_files" or isinstance(grader.focus, FileTarget):
         if workspace is None:
-            return None
+            raise NotJudged("the judge reads files, and the trial's workspace is gone")
         if isinstance(grader.focus, FileTarget):
             path = workspace / grader.focus.file
             return path.read_text(errors="replace") if path.is_file() else ""
@@ -32,7 +40,7 @@ def _evidence(
     return "\n\n".join(event_texts(grader.focus, payloads))
 
 
-def _combined(grader: JudgeGrader, verdicts: list[Verdict]) -> GradeResult:
+def _verdicts(grader: JudgeGrader, name: str, verdicts: list[Verdict]) -> GradeResult:
     found = {v.verdict for v in verdicts}
     verdict: GradeVerdict = "fail" if "fail" in found else "n/a" if "unknown" in found else "pass"
     detail = "; ".join(
@@ -40,7 +48,35 @@ def _combined(grader: JudgeGrader, verdicts: list[Verdict]) -> GradeResult:
         for i, v in enumerate(verdicts, 1)
     )
     return GradeResult(
-        name=grader.name, verdict=verdict, detail=detail, weight=grader.weight, arm=grader.arm
+        name=name, verdict=verdict, detail=detail, weight=grader.weight, arm=grader.arm
+    )
+
+
+def _scores(grader: JudgeGrader, scale: Scale, name: str, scores: list[Score]) -> GradeResult:
+    """Fails when any item is below pass_at; scores the mean level once every item is decided."""
+    levels = [s.level for s in scores if s.level is not None]
+    verdict: GradeVerdict
+    if any(level < scale.pass_at for level in levels):
+        verdict = "fail"
+    elif len(levels) < len(scores):
+        verdict = "n/a"
+    else:
+        verdict = "pass"
+    score = None
+    if len(levels) == len(scores):
+        score = fmean(scale.normalized(level) for level in levels)
+    detail = "; ".join(
+        f"{i}. level {s.level if s.level is not None else 'unknown'}: "
+        f"{s.evidence_quote[:80] or s.reasoning[:80]!r}"
+        for i, s in enumerate(scores, 1)
+    )
+    return GradeResult(
+        name=name,
+        verdict=verdict,
+        detail=detail,
+        weight=grader.weight,
+        arm=grader.arm,
+        score=score,
     )
 
 
@@ -52,6 +88,15 @@ class JudgedTrial:
 
 class JudgeSetupError(ValueError):
     """A judge model that can't be used, such as an unknown name or a missing API key."""
+
+
+# Model families by a name fragment; the vendor prefix alone misses openrouter:anthropic/...
+_FAMILIES = {"anthropic": ("anthropic", "claude"), "openai": ("openai", "gpt-", "codex")}
+
+
+def model_family(model: str) -> str | None:
+    lowered = model.lower()
+    return next((f for f, marks in _FAMILIES.items() if any(m in lowered for m in marks)), None)
 
 
 class TrialJudge:
@@ -86,6 +131,13 @@ class TrialJudge:
                 await self._grade(grader, payloads, workspace, judged)
         return judged
 
+    def families(self) -> set[str]:
+        judges = [self.default, *self.named.values()]
+        return {f for j in judges if j is not None and (f := model_family(j.model)) is not None}
+
+    def judge_for(self, grader: JudgeGrader) -> CriterionJudge | None:
+        return self.named[grader.model] if grader.model else self.default
+
     async def _grade(
         self,
         grader: JudgeGrader,
@@ -93,33 +145,39 @@ class TrialJudge:
         workspace: Path | None,
         into: JudgedTrial,
     ) -> None:
-        judge = self.named[grader.model] if grader.model else self.default
+        judge = self.judge_for(grader)
 
         def not_judged(why: str) -> None:
-            into.grades.append(
+            into.grades.extend(
                 GradeResult(
-                    name=grader.name,
-                    verdict="n/a",
-                    detail=why,
-                    weight=grader.weight,
-                    arm=grader.arm,
+                    name=name, verdict="n/a", detail=why, weight=grader.weight, arm=grader.arm
                 )
+                for name in grader.items()
             )
 
         if judge is None:
             return not_judged("no judge model: pass --judge or set the grader's model")
         if grader.baseline is not None:
             return not_judged("judging against a baseline isn't built yet")
-        evidence = _evidence(grader, payloads, workspace)
-        if evidence is None:
-            return not_judged("the judge reads files, and the trial's workspace is gone")
-        judgements = [await judge.judge(item, evidence) for item in grader.checklist]
-        into.grades.append(_combined(grader, [j.verdict for j in judgements]))
-        into.spend.extend(j.spend for j in judgements if j.spend is not None)
+        try:
+            text = evidence(grader, payloads, workspace)
+        except NotJudged as why:
+            return not_judged(str(why))
+        for name, criteria in grader.items().items():
+            if grader.scale is None:
+                verdicts = [await judge.judge(item, text) for item in criteria]
+                into.grades.append(_verdicts(grader, name, [j.verdict for j in verdicts]))
+                into.spend.extend(j.spend for j in verdicts if j.spend is not None)
+            else:
+                levels = grader.scale.levels
+                scores = [await judge.score(item, levels, text) for item in criteria]
+                into.grades.append(_scores(grader, grader.scale, name, [j.verdict for j in scores]))
+                into.spend.extend(j.spend for j in scores if j.spend is not None)
         return None
 
 
 def merged(grades: Sequence[GradeResult], judged: Sequence[GradeResult]) -> list[GradeResult]:
-    """Trace grades with the judge's grades in place of the placeholders of the same name."""
+    """Grades with the judge's in place of those of the same name; new criteria come last."""
     by_name = {g.name: g for g in judged}
-    return [by_name.get(g.name, g) for g in grades]
+    known = {g.name for g in grades}
+    return [by_name.get(g.name, g) for g in grades] + [g for g in judged if g.name not in known]

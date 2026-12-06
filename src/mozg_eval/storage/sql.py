@@ -83,6 +83,7 @@ grades = sa.Table(
     sa.Column("detail", sa.String, nullable=False),
     sa.Column("weight", sa.Float, nullable=False),
     sa.Column("arm", sa.String, nullable=False),
+    sa.Column("score", sa.Float),
     sa.ForeignKeyConstraint(["workspace_id", "trial_id"], ["trials.workspace_id", "trials.id"]),
 )
 

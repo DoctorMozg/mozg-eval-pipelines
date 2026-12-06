@@ -103,6 +103,30 @@ def quoting_judge() -> Callable[..., FunctionModel]:
     return make
 
 
+@pytest.fixture
+def scoring_judge() -> Callable[..., FunctionModel]:
+    """Like quoting_judge, but answers each criterion with the next of its scale levels."""
+
+    def make(*levels: int | None) -> FunctionModel:
+        given: list[int | None] = []
+
+        def answer(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+            if len(messages) == 1:
+                given.append(levels[min(len(given), len(levels) - 1)])
+            first = messages[0]
+            assert isinstance(first, ModelRequest)
+            prompt = next(p.content for p in first.parts if isinstance(p, UserPromptPart))
+            assert isinstance(prompt, str)
+            evidence = prompt.partition("<evidence>\n")[2].rpartition("\n</evidence>")[0]
+            quote = "" if given[-1] is None else evidence.splitlines()[-1][-40:]
+            args = {"reasoning": "read it", "level": given[-1], "evidence_quote": quote}
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, args)])
+
+        return FunctionModel(answer)
+
+    return make
+
+
 @dataclass(frozen=True)
 class Received:
     method: str

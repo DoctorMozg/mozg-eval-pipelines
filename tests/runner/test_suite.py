@@ -5,16 +5,18 @@ from pathlib import Path
 
 import pytest
 from conftest import IngestStub
-from pydantic_ai.models.function import FunctionModel
+from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
 from typer.testing import CliRunner
 
 from mozg_eval.cli import app
 from mozg_eval.drivers.claude import ClaudeDriver
-from mozg_eval.events.models import CheckResult, End, Event
+from mozg_eval.events.models import CheckResult, End, Event, WorkspaceDiff
 from mozg_eval.grading.support import DriverSupport
 from mozg_eval.judge.cache import JudgeCache
 from mozg_eval.judge.grading import TrialJudge
 from mozg_eval.judge.verdict import CriterionJudge
+from mozg_eval.runner.pairwise import Pair, PairwiseJudger
 from mozg_eval.runner.rejudge import Rejudger
 from mozg_eval.runner.suite import RunOptions, SuiteRunner
 from mozg_eval.spec.harness import HarnessLoader
@@ -212,6 +214,24 @@ class TestRunCommand:
         *_, end, check = asyncio.run(read())
         assert isinstance(end.payload, End)
         assert check.payload == CheckResult(name="seeded", passed=True, detail="")
+
+    def test_checks_read_files_beside_the_case_but_the_agent_never_sees_the_path(
+        self, suite: Path, fake_claude: Path, tmp_path: Path
+    ) -> None:
+        (suite / "hidden_test.sh").write_text("test -f seed.txt\n")
+        case = suite / "case.mzeval.yaml"
+        hidden = 'bash "$MZEVAL_CASE_DIR/hidden_test.sh"'
+        case.write_text(
+            case.read_text() + f"graders:\n  - name: hidden\n    type: command\n    run: {hidden}\n"
+        )
+
+        result = CliRunner().invoke(
+            app, ["run", str(suite), "--runs", "1", "--executable", str(fake_claude)]
+        )
+
+        assert result.exit_code == 0, result.output
+        agent_env = json.loads((tmp_path / "record.json").read_text())["env"]
+        assert "MZEVAL_CASE_DIR" not in agent_env
 
     def test_wrong_skill_fails_the_case_and_exits_1(
         self, suite: Path, fake_claude: Path, tmp_path: Path
@@ -567,6 +587,20 @@ class TestAblation:
         assert result.exit_code == 0, result.output
         assert "over 1 cases, with vs without; exact McNemar p=1" in result.output
 
+    def test_scorecard_sets_the_arms_side_by_side_baseline_first(
+        self, plugin_case: Path, fake_claude: Path, tmp_path: Path
+    ) -> None:
+        argv = ["run", str(plugin_case), "--ablation", "--runs", "1"]
+        CliRunner().invoke(app, [*argv, "--executable", str(fake_claude)])
+
+        result = CliRunner().invoke(app, ["scorecard", self.stored_run(tmp_path)])
+
+        assert result.exit_code == 0, result.output
+        header, loaded = result.output.splitlines()
+        assert header.split() == ["criterion", "without", "with", "with", "vs", "without"]
+        assert loaded.split()[:5] == ["loaded", "0.00", "(0/1)", "1.00", "(1/1)"]
+        assert loaded.endswith("+1.00 (95% CI +1.00 to +1.00, 1 cases)")
+
     def test_compare_against_a_baseline_run(
         self, plugin_case: Path, fake_claude: Path, tmp_path: Path
     ) -> None:
@@ -581,6 +615,73 @@ class TestAblation:
         assert "delta score +0.00 (95% CI +0.00 to +0.00) over 1 cases" in result.output
         assert missing.exit_code == 2
         assert "no stored run 'nope'" in missing.output
+
+    def test_pairwise_calls_identical_arms_a_tie_without_asking_the_judge(
+        self, plugin_case: Path, fake_claude: Path, tmp_path: Path
+    ) -> None:
+        case = plugin_case / "case.mzeval.yaml"
+        grader = "  - {name: q, type: judge, criteria: {clear: reads well}, focus: final}\n"
+        case.write_text(case.read_text() + grader)
+        argv = ["run", str(plugin_case), "--ablation", "--runs", "1"]
+        CliRunner().invoke(app, [*argv, "--executable", str(fake_claude)])
+        calls: list[int] = []
+
+        def answer(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+            calls.append(1)
+            args = {"reasoning": "r", "winner": "first", "evidence_quote": "</first> <second>"}
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, args)])
+
+        judge = TrialJudge(CriterionJudge(FunctionModel(answer), JudgeCache(tmp_path / "jc")), {})
+        stores = open_stores(StorageConfig.load(tmp_path, env={}))
+        run_id = self.stored_run(tmp_path)
+        trials = stores.results.list_trials("local", run_id)
+        loaded = CaseLoader().load(case)
+        result = asyncio.run(
+            PairwiseJudger(stores, "local", judge).compare(
+                run_id,
+                {loaded.name: loaded},
+                [t for t in trials if t.arm == "with"],
+                [t for t in trials if t.arm == "without"],
+            )
+        )
+        stores.results.close()
+
+        assert result.pairs == [Pair("remember-decision", "q.clear", "tie")]
+        assert calls == []
+
+    def test_pairwise_cli_warns_when_a_claude_judge_grades_claude(
+        self,
+        plugin_case: Path,
+        fake_claude: Path,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        case = plugin_case / "case.mzeval.yaml"
+        grader = "  - {name: q, type: judge, criteria: {clear: reads well}, focus: final}\n"
+        case.write_text(case.read_text() + grader)
+        argv = ["run", str(plugin_case), "--ablation", "--runs", "1"]
+        CliRunner().invoke(app, [*argv, "--executable", str(fake_claude)])
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "not-used")
+        judge = ["--judge", "anthropic:claude-haiku-4-5"]
+
+        result = CliRunner().invoke(
+            app, ["pairwise", self.stored_run(tmp_path), str(plugin_case), *judge]
+        )
+
+        assert result.exit_code == 0, result.output
+        assert "warning: a anthropic judge grades a claude agent" in result.output
+        assert "q.clear: with wins 0, loses 0, ties 1; win rate 0.50" in result.output
+
+    def test_pairwise_cli_needs_two_groups(
+        self, plugin_case: Path, fake_claude: Path, tmp_path: Path
+    ) -> None:
+        argv = ["run", str(plugin_case), "--runs", "1", "--executable", str(fake_claude)]
+        CliRunner().invoke(app, argv)
+
+        result = CliRunner().invoke(app, ["pairwise", self.stored_run(tmp_path), str(plugin_case)])
+
+        assert result.exit_code == 2
+        assert "pairwise needs two groups" in result.output
 
     def test_case_graded_only_with_the_bundle_gets_no_without_arm(
         self, suite: Path, fake_claude: Path
@@ -671,6 +772,51 @@ class TestRejudge:
         assert "judge: Unknown model: nonsense" in bad_judge.output
 
 
+class TestDiffJudging:
+    """The agent edits a fixture file; a diff-focused judge reads the patch during and after."""
+
+    @pytest.fixture
+    def diff_case(self, suite: Path) -> Path:
+        case = suite / "case.mzeval.yaml"
+        text = case.read_text().replace(
+            "  env:\n", "  env:\n    FAKE_WRITE: seed.txt=fixed by the agent\n"
+        )
+        grader = "  - {name: fix, type: judge, criteria: {edits: edits seed}, focus: diff}\n"
+        check = "  - {name: tests, type: command, run: echo noise > test-output.log}\n"
+        case.write_text(text + "graders:\n" + grader + check)
+        return case
+
+    def test_patch_is_stored_without_check_output_and_rejudged_without_the_workspace(
+        self,
+        diff_case: Path,
+        suite: Path,
+        fake_claude: Path,
+        tmp_path: Path,
+        quoting_judge: Callable[..., FunctionModel],
+    ) -> None:
+        result = CliRunner().invoke(
+            app, ["run", str(suite), "--runs", "1", "--executable", str(fake_claude)]
+        )
+        assert result.exit_code == 0, result.output
+        stores = open_stores(StorageConfig.load(tmp_path, env={}))
+        (run,) = stores.results.list_runs("local")
+        (trial,) = stores.results.list_trials("local", run.id)
+
+        async def read() -> list[Event]:
+            return [e async for e in stores.events.read("local", run.id, trial.id)]
+
+        [diff] = [e.payload for e in asyncio.run(read()) if isinstance(e.payload, WorkspaceDiff)]
+        judge = TrialJudge(CriterionJudge(quoting_judge("pass"), JudgeCache(tmp_path / "jc")), {})
+        case = CaseLoader().load(diff_case)
+        [summary] = asyncio.run(Rejudger(stores, "local", judge).rejudge(run.id, {case.name: case}))
+        stores.results.close()
+
+        assert "-seeded\n+fixed by the agent" in diff.patch
+        assert "test-output.log" not in diff.patch
+        fix = next(g for g in summary.grades if g.name == "fix.edits")
+        assert (fix.verdict, fix.detail) == ("pass", "1. pass: '\\\\ No newline at end of file'")
+
+
 class TestHarness:
     """`--harness none --harness rules`: rules writes a file only a harness-loaded trial has."""
 
@@ -737,6 +883,23 @@ class TestHarness:
         assert f"run {run_id} holds harnesses none, rules" in unnamed.output
         assert named.exit_code == 0, named.output
         assert "delta score +0.50 (95% CI +0.50 to +0.50) over 2 cases" in named.output
+
+    def test_scorecard_needs_the_harnesses_named(
+        self, evals: Path, rules: Path, fake_claude: Path, tmp_path: Path
+    ) -> None:
+        self.run_ab(evals, rules, fake_claude)
+        run_id, _ = self.stored(tmp_path)
+
+        unnamed = CliRunner().invoke(app, ["scorecard", run_id])
+        named = CliRunner().invoke(
+            app, ["scorecard", run_id, "--harness", "none", "--harness", "rules"]
+        )
+
+        assert unnamed.exit_code == 2
+        assert named.exit_code == 0, named.output
+        _, expect, ruled = named.output.splitlines()
+        assert expect.split()[0] == "expect"
+        assert ruled.split()[:5] == ["ruled", "0.00", "(0/4)", "1.00", "(4/4)"]
 
     def test_plan_counts_trials_per_harness(self, evals: Path, rules: Path) -> None:
         argv = ["plan", str(evals), "--runs", "1", "--harness", "none", "--harness", str(rules)]

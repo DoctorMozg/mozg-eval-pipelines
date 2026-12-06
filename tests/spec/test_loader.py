@@ -6,7 +6,7 @@ import pytest
 from mozg_eval.spec.loader import CASE_FILENAME, CaseLoader, CaseLoadError
 from mozg_eval.spec.models import Case, SkillNotExpected
 
-EXAMPLES = Path(__file__).parents[2] / "examples" / "cases"
+EXAMPLES = [Path(__file__).parents[2] / "examples" / kind for kind in ("cases", "tasks")]
 
 type WriteCase = Callable[[str], Path]
 
@@ -44,7 +44,9 @@ def issues_of(loader: CaseLoader, path: Path) -> list[str]:
 
 class TestExamples:
     @pytest.mark.parametrize(
-        "path", sorted(EXAMPLES.rglob(CASE_FILENAME)), ids=lambda p: p.parent.name
+        "path",
+        sorted(p for root in EXAMPLES for p in root.rglob(CASE_FILENAME)),
+        ids=lambda p: p.parent.name,
     )
     def test_every_example_loads(self, loader: CaseLoader, path: Path) -> None:
         case = loader.load(path)
@@ -132,6 +134,35 @@ class TestErrors:
         text = VALID + "graders:\n" + grader + grader
 
         assert "grader names must be unique: same" in issues_of(loader, write_case(text))[0]
+
+    def test_criterion_named_like_another_grader_is_rejected(
+        self, loader: CaseLoader, write_case: WriteCase
+    ) -> None:
+        judge = "  - name: q\n    type: judge\n    criteria: {scope: stays in scope}\n"
+        clash = "  - name: q.scope\n    type: skill\n    skill: a\n"
+        text = VALID + "graders:\n" + judge + clash
+
+        assert "grader names must be unique: q.scope" in issues_of(loader, write_case(text))[0]
+
+    @pytest.mark.parametrize(
+        "body",
+        ["    checklist: [a]\n    criteria: {b: c}\n", "    focus: final\n"],
+        ids=["both", "neither"],
+    )
+    def test_judge_takes_exactly_one_of_checklist_and_criteria(
+        self, loader: CaseLoader, write_case: WriteCase, body: str
+    ) -> None:
+        text = VALID + "graders:\n  - name: q\n    type: judge\n" + body
+
+        assert "either checklist or criteria" in issues_of(loader, write_case(text))[0]
+
+    def test_scale_pass_level_must_be_one_of_its_levels(
+        self, loader: CaseLoader, write_case: WriteCase
+    ) -> None:
+        scale = "    scale: {levels: {1: bad, 5: good}, pass_at: 3}\n"
+        text = VALID + "graders:\n  - name: q\n    type: judge\n    checklist: [a]\n" + scale
+
+        assert "pass_at 3 is not one of the levels [1, 5]" in issues_of(loader, write_case(text))[0]
 
     def test_fire_case_without_expected_skill_is_rejected(
         self, loader: CaseLoader, write_case: WriteCase
