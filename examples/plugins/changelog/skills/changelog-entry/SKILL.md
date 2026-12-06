@@ -1,6 +1,7 @@
-______________________________________________________________________
-
-## name: changelog-entry description: Adds an entry for a change to CHANGELOG.md. Use when the user asks to log, note or record a change, fix or feature in the changelog. Not for deciding whether a release is ready (use release-check).
+---
+name: changelog-entry
+description: Adds an entry for a change to CHANGELOG.md. Use when the user asks to log, note or record a change, fix or feature in the changelog. Not for deciding whether a release is ready (use release-check).
+---
 
 # Changelog entry
 
