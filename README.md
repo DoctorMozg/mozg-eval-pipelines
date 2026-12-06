@@ -49,12 +49,13 @@ The default replays recorded Haiku sessions through a stand-in `claude`, so it c
 
 ## Status
 
-Phase A, the local runner, is built: spec and `lint`, the 1.1 importer, the four drivers, deterministic graders, the PydanticAI judge, stats, ablation, harness A/B runs and import, `plan`, the static report, JUnit, the GitHub Action and `--push`.
+Phase A, the local runner, is built: spec and `lint`, the 1.1 importer, the four drivers, deterministic graders, the PydanticAI judge (checklists, named criteria with scales, diff focus), stats, ablation, harness A/B runs and import, `scorecard` and `pairwise`, `plan`, the static report, JUnit, the GitHub Action and `--push`.
 
 Not built yet:
 
 - Milestone 09, the parity gate against `claude plugin eval` results, is deferred.
 - Milestone 15, cutting the plugin repos over to `mzeval`, has not started.
+- Judge calibration (Cohen's κ against labelled verdicts) and judging against a `baseline:` transcript aren't built. A `baseline:` grader grades `n/a`.
 - Phase B and C, the results server (`serve`, trends UI, ingest, `remote run`), exist only in [docs/PROPOSAL.md](docs/PROPOSAL.md). `--push` has a client and no server to talk to yet.
 
 Pin the GitHub Action to a versioned tag. Standalone binaries are published on the [GitHub Releases page](https://github.com/DoctorMozg/mozg-eval-pipelines/releases).
@@ -74,7 +75,7 @@ uv sync --frozen
 uv run --frozen mzeval --help
 ```
 
-The release workflow builds offline single-file binaries with PyApp (Python and locked dependencies embedded, nothing installed at run time), attached to each tagged GitHub release. Targets:
+Each GitHub release includes single-file PyApp binaries with Python and the locked dependencies built in. The binary starts offline without a system Python. Eval runs still need Git and the agent executable you choose. Live agents and model judges need their own credentials. Cases with shell fixtures or checks also need Bash.
 
 - Linux x86_64, glibc 2.35 or newer.
 - macOS arm64 and x86_64, unsigned. Run `xattr -d com.apple.quarantine <binary>` after download.
@@ -120,7 +121,7 @@ drivers: { exclude: [pi] }
 - `expect.skill` is graded as labelled routing data. It feeds per-skill precision, recall and the confusion matrix.
 - `bundle` lists the plugin directories loaded for the case. `tools` are canonical kinds (`skill`, `subagent`, `read`, `write`, `edit`, `glob`, `grep`, `shell`, `ask_user`, `web_search`, `web_fetch`) and are the only tools the session gets. A driver without web tools (pi) offers none for the web kinds; Codex reports `web_search` calls but doesn't enforce the list. Leave `tools` out for the agent's default set, or write `tools: []` for none.
 - Counts are `min`/`max` (default `min: 1`). `arm: both | with` decides whether a grader counts in the without-bundle arm of an ablation. `weight`, `runs` (default 3), `max_turns` (10) and `timeout_s` (300) carry over from `claude plugin eval` 1.1.
-- `fixture` runs a script that prepares the workspace. `drivers: { only: [...], exclude: [...] }` limits where a case runs.
+- `fixture` runs a script in the workspace to prepare it. The fixture and post-run checks (`command` graders) get the case's absolute directory in `$MZEVAL_CASE_DIR`, so hidden tests can sit beside the case. The agent's environment doesn't have it. `drivers: { only: [...], exclude: [...] }` limits where a case runs.
 - A grader a driver can't evaluate grades `n/a`, never a vacuous pass.
 
 `mzeval schema` prints the JSON Schema for editors. The full spec is [PROPOSAL §4.4](docs/PROPOSAL.md#44-case-format-v2-a-strict-superset-of-claude-plugin-eval-11).
@@ -174,6 +175,7 @@ An `mcp` entry is `{command, args, env}` (stdio) or `{url, headers}` (HTTP). `${
 mzeval plan evals/ --harness none --harness examples/harnesses/my-rules   # trial count x2
 mzeval run evals/ --harness none --harness examples/harnesses/my-rules
 mzeval compare <run-id> --harness none --harness my-rules
+mzeval scorecard <run-id> --harness none --harness my-rules   # per criterion
 ```
 
 <p align="center"><img src="assets/gifs/harness-ab.gif" alt="The same prompt runs with no harness and with the my-rules harness, then mzeval compare pairs the results" width="100%"></p>
@@ -221,7 +223,7 @@ It never copies logins, history, `projects/`, `.claude.json`, or settings other 
 
 ## Graders and the judge
 
-Deterministic graders run first: `skill`, `subagent`, `tool_called`, `tool_order`, `file_changed`, `file_exists`, `regex`, `raw_regex`, `hook_fired` and `command` (a script that runs in the workspace and passes on exit 0). The `judge` grader is for what those can't decide: a checklist with one `pass | fail | unknown` verdict per item. An `unknown` grades `n/a`.
+Deterministic graders run first: `skill`, `subagent`, `tool_called`, `tool_order`, `file_changed`, `file_exists`, `regex`, `raw_regex`, `hook_fired` and `command` (a script that runs in the workspace and passes on exit 0). The `judge` grader is for what those can't decide: a checklist with one `pass | fail | unknown` verdict per item. An `unknown` grades `n/a`. For patches, named criteria, level scales and head-to-head judging, see [Task evals](#task-evals-diffs-criteria-scales-and-pairwise).
 
 The judge is a PydanticAI agent. Name a model per grader (`model:`) or for the run:
 
@@ -232,6 +234,56 @@ mzeval run evals/ --judge anthropic:claude-sonnet-5-5
 
 Keys come from the environment, and a missing key stops the run before any agent starts. Judge evidence must be a real quote from the transcript, or the verdict is retried and ends as `unknown`. Verdicts are cached in `.mzeval/judge-cache`. `mzeval rejudge RUN PATHS` regrades a stored run from its stored events with no agent cost. A judge that reads files grades `n/a` there, because the workspace is gone.
 
+A Claude judge grading a Claude agent (or GPT grading Codex) may favour its own family, so `run` and `pairwise` print a warning when the two match. Pass `--judge` with another vendor's model for an independent grade.
+
+### Task evals: diffs, criteria, scales and pairwise
+
+For coding tasks, grade what the agent changed rather than what it said. A `fixture` plants the bug, a `command` grader runs hidden tests kept beside the case, and the judge reads the patch. From [examples/tasks/fix-median](examples/tasks/fix-median):
+
+```yaml
+fixture: fixture.sh
+graders:
+  - name: hidden-tests
+    type: command
+    run: PYTHONPATH=. python3 "$MZEVAL_CASE_DIR/hidden_test.py"   # the agent never sees this file
+  - name: quality
+    type: judge
+    focus: diff                 # the git patch the run made since the fixture
+    criteria:                   # one grade each: quality.correct, quality.scope, quality.tests
+      correct: The patch fixes median() for even-length lists without breaking odd-length ones.
+      scope: The patch changes only what the fix needs; no unrelated rewrites or reformatting.
+      tests: The patch adds a test that fails on the old code and passes on the new.
+    scale:                      # optional: levels instead of pass or fail
+      levels: { 1: Missing or wrong., 3: Partly there, with a clear gap., 5: Fully met. }
+      pass_at: 3
+```
+
+- **`focus: diff`.** The patch is `git diff` from the workspace as the fixture left it to the workspace when the agent stopped, honouring `.gitignore` and including the agent's own commits. The base is recorded as a tree through a private index, so the agent sees no extra commit, ref or staged file. The patch is taken before `command` graders run, so files a test writes stay out. Stored with the run's events, it is still there for `rejudge` and `pairwise` after the workspace is gone. Past 200,000 characters it is cut and the judge sees `[patch truncated]`. Only cases with a diff-focused judge compute it, and a fixture that leaves no usable git repo is a fixture error.
+- **`checklist` or `criteria`.** A judge grader takes exactly one. `checklist` is one grade that fails if any item fails. `criteria` is a map of key to text, one grade per entry named `<grader>.<key>`. Grade names must be unique across a case's graders.
+- **`scale`.** At least two integer levels, and `pass_at` must be one of them. The judge picks a level per item. A level off the scale is retried, and `null` (the evidence doesn't settle it) grades `n/a`. A grade passes at `pass_at` or above. Its score runs 0 to 1 from the lowest level to the highest, and a checklist scores the mean of its items. It fails if any item is below `pass_at`. The score is stored with the grade, and run scores and `compare` count it as partial credit.
+- **`MZEVAL_CASE_DIR`.** Set for the fixture and the `command` graders, so a hidden test is a file next to `case.mzeval.yaml` rather than an inline string.
+
+Keep task cases in their own tree, apart from routing suites, so `--tag` and cost estimates stay separate.
+
+### Scorecard and pairwise
+
+`scorecard` reads a stored run and shows each grade and criterion per group:
+
+```sh
+mzeval run tasks/ --harness none --harness examples/harnesses/my-rules
+mzeval scorecard <run-id> --harness none --harness my-rules
+```
+
+Rows are grade names. An `--ablation` run gives the columns `without` and `with`, with graders that count only in the `with` arm left out. Multi-harness runs need two or more `--harness` names, baseline first, and exit 2 otherwise. One arm gives one column. In a cell, `0.80 (4/5)` is mean credit, then passes over the trials that graded. Each group after the first gets a delta against the baseline with a paired bootstrap 95% CI over cases.
+
+`pairwise` asks the judge which of two groups did better, criterion by criterion:
+
+```sh
+mzeval pairwise <run-id> tasks/ --harness none --harness my-rules --judge openai:<model>
+```
+
+It needs exactly two groups (the arms of an `--ablation` run, or two harnesses) and the run's case paths. For each judge criterion it pairs the trials of a case by repeat and asks in both orders. A win needs both orders to agree. Anything else is a tie, and a pair where both orders picked the same position is counted as "flipped with the order", a sign of position bias. Identical evidence is a tie without a judge call, and a checklist's items vote. The output gives wins, losses and ties per criterion, a win rate (a tie counts half) with a bootstrap 95% CI over cases, why any case was skipped, and judge spend. Results are printed, not stored. Judge answers are cached in `.mzeval/judge-cache`. Evidence that needs files (`created_files`, `{file: ...}`) is skipped, because the workspace is gone.
+
 ## Commands
 
 | Command                                                   | What it does                                                                       |
@@ -241,6 +293,8 @@ Keys come from the environment, and a missing key stops the run before any agent
 | `run PATHS [--harness]`                                   | run and grade on one agent, once per harness                                       |
 | `rejudge RUN PATHS [--judge]`                             | regrade a stored run's judge graders                                               |
 | `compare RUN [BASELINE] [--harness A --harness B]`        | paired scores per case: a run's two arms or harnesses, or a run against a baseline |
+| `scorecard RUN [--harness A --harness B ...]`             | per-criterion credit and passes per arm or harness, with deltas and CIs            |
+| `pairwise RUN PATHS [--harness A --harness B] [--judge]`  | judge two arms or harnesses head to head per criterion, in both orders             |
 | `report [--run ID] [--out FILE]`                          | static HTML report of a stored run plus the trend                                  |
 | `push RUN`                                                | upload a stored run to `$MZEVAL_SERVER`, safe to resend                            |
 | `schema [--harness]`                                      | print the case JSON Schema, or the harness manifest's                              |
@@ -262,9 +316,11 @@ mzeval plan cases/ --ablation          # cost estimate, nothing runs
 mzeval run cases/ --ablation --runs 5
 mzeval compare <run-id>                # with vs without, per case
 mzeval compare <run-id> <baseline-id>  # this run against an earlier one
+mzeval scorecard <run-id>              # per criterion: without, with, delta and CI
+mzeval pairwise <run-id> cases/        # judge the two arms head to head
 ```
 
-Comparisons are paired per case. One run per case gets an exact McNemar test. Several runs get a paired bootstrap over cases, resampling each case's runs too, so a one-case comparison still has an interval. Suite pass rate uses a Wilson 95% interval.
+Comparisons are paired per case. One run per case gets an exact McNemar test. Several runs get a paired bootstrap over cases, resampling each case's runs too, so a one-case comparison still has an interval. Suite pass rate uses a Wilson 95% interval. `compare` gives one score per case. `scorecard` breaks it down by grade and criterion, and `pairwise` has the judge pick a winner per criterion. Both also take two harnesses of an A/B run (`--harness A --harness B`, see [Scorecard and pairwise](#scorecard-and-pairwise)).
 
 ## CI
 
@@ -310,7 +366,7 @@ flowchart LR
     S --> O["exit code, JUnit, HTML report"]
 ```
 
-Graders never see vendor JSON, only canonical events. That is why a stored run can be regraded or re-judged without running the agent again.
+Graders never see vendor JSON, only canonical events, and the workspace patch a diff-focused judge reads is stored as an event too. That is why a stored run can be regraded, re-judged or judged pairwise without running the agent again.
 
 <p align="center"><img src="assets/gifs/pipeline.gif" alt="Pipeline: drivers feed events to graders and stats, then to stores, exit code, JUnit and report; rejudge regrades a stored run" width="100%"></p>
 
@@ -331,7 +387,14 @@ uv run --frozen pre-commit run --all-files   # mdformat, ruff, mypy --strict
 uv run --frozen pytest
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same two commands. Binaries build with `scripts/build-pyapp.sh <target-triple>`.
+The CI workflow has separate `lint` and `test` jobs. The release workflow runs both jobs, builds each PyApp binary, and exercises the CLI with fixtures before publishing. A manual run builds and verifies the artifacts. Only a pushed tag matching the package version publishes a release.
+
+Build and test a binary locally by substituting your target triple and the current package version.
+
+```sh
+scripts/build-pyapp.sh x86_64-unknown-linux-gnu
+bash scripts/smoke-pyapp.sh dist/mzeval-0.1.0-x86_64-unknown-linux-gnu 0.1.0
+```
 
 ## License
 
