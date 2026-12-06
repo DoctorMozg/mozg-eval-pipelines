@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mozg-eval"
-version = "0.2.1"
+version = "0.2.2"
 description = "Vendor-neutral evals for coding-agent plugins and skills"
 dynamic = ["readme"]
 license = "Apache-2.0"

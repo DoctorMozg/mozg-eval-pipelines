@@ -108,7 +108,8 @@ jobs:
         with:
           name: python-dist
           path: dist
-      - uses: pypa/gh-action-pypi-publish@aef6c9b6e301dc803e1bc9133e9ce67ae9b0906b # v1.14.3
+      # Not a SHA pin: the action pulls a container image tagged with this ref, and only tags exist.
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
 
   npm:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -139,8 +140,9 @@ jobs:
       - name: Publish platform packages, then the launcher
         run: |
           version=${GITHUB_REF_NAME#v}
-          for dir in npm-out/@doctormozg/* npm-out/mozg-eval; do
-            name=$(node -p "require('./$dir/package.json').name")
+          # The ./ matters: npm reads a bare a/b as GitHub shorthand and tries to clone it.
+          for dir in ./npm-out/@doctormozg/* ./npm-out/mozg-eval; do
+            name=$(node -p "require('$dir/package.json').name")
             # A rerun after a partial failure skips what already went out.
             if npm view "$name@$version" version >/dev/null 2>&1; then
               echo "$name@$version is already published"
