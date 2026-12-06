@@ -19,15 +19,18 @@ from mozg_eval.grading.models import GradeResult, JudgeSpend
 from mozg_eval.grading.support import DriverSupport
 from mozg_eval.judge.grading import TrialJudge, merged
 from mozg_eval.runner.checks import WorkspaceChecks, needs_workspace, snapshot
+from mozg_eval.runner.diff import GitError, WorkspaceDiffer
 from mozg_eval.runner.settings import resolve_settings
 from mozg_eval.runner.trial import CostGuard, Guard, SpendCap, TrialRunner
 from mozg_eval.spec.harness import Harness
 from mozg_eval.spec.loader import CaseLoader
-from mozg_eval.spec.models import Case
+from mozg_eval.spec.models import Case, reads_diff
 from mozg_eval.storage.base import ArtifactRef, RunRecord, TrialArm, TrialRecord, new_id
 from mozg_eval.storage.config import Stores
 
 log = logging.getLogger(__name__)
+
+CASE_DIR_ENV = "MZEVAL_CASE_DIR"
 
 # Files a driver leaves in its raw dir; each is stored as an artifact of the trial when present.
 TRIAL_ARTIFACTS = ("raw.jsonl", "stderr.log")
@@ -226,10 +229,20 @@ class SuiteRunner:
             workspace.mkdir()
             home.mkdir()
             await _exec("git", "init", "-q", ".", cwd=workspace)
-            check_env = os.environ | {"HOME": str(home)}
+            # Fixtures and checks may read files kept beside the case, such as hidden tests;
+            # the agent never gets this variable.
+            check_env = os.environ | {"HOME": str(home), CASE_DIR_ENV: str(case_dir)}
             if case.fixture:
                 await _exec("bash", str(case_dir / case.fixture), cwd=workspace, env=check_env)
             before = snapshot(workspace)
+            differ = WorkspaceDiffer(workspace, Path(tmp)) if reads_diff(case) else None
+            if differ is not None:
+                try:
+                    await differ.mark_base()
+                except GitError as exc:
+                    raise FixtureError(
+                        f"{case.name}: can't record the workspace's base: {exc}"
+                    ) from exc
             bundle = [] if arm == "without" else [(case_dir / p).resolve() for p in case.bundle]
             # The harness is the setup under test, so its plugins stay in both ablation arms.
             plugins = [*bundle, *(harness.plugins if harness else ())]
@@ -253,9 +266,13 @@ class SuiteRunner:
                 self.ws, run.id, self.make_driver(home, raw_dir), self.stores.events, guards
             )
             events = await runner.run(request, resolve_settings(case.execution, self.overrides))
+            # Taken before the checks, so files a test command writes never show in the patch.
+            diff = None if differ is None else await differ.diff()
             checks = WorkspaceChecks(workspace, before, check_env)
             post_run: list[Payload] = [*checks.changes()]
             post_run += [await checks.check(g) for g in case.graders if needs_workspace(g)]
+            if diff is not None:
+                post_run.append(diff)
             for payload in post_run:
                 await runner.append(trial_id, payload)
             judged = await judge.grade(case, [e.payload for e in events], workspace)

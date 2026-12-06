@@ -23,6 +23,11 @@ class TestTrialScore:
 
         assert trial_score(trial(), grades, ablation=False) == 0.75
 
+    def test_scale_score_gives_partial_credit(self) -> None:
+        scored = GradeResult(name="judge", verdict="pass", weight=2, score=0.5)
+
+        assert trial_score(trial(), [scored, grade("fail")], ablation=False) == pytest.approx(1 / 3)
+
     def test_ablation_leaves_out_with_only_graders(self) -> None:
         grades = [grade("pass"), grade("fail", arm="with")]
 

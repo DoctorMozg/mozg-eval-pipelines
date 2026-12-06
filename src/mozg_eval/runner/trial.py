@@ -18,6 +18,7 @@ from mozg_eval.events.models import (
     Start,
     ToolCall,
     Usage,
+    WorkspaceDiff,
 )
 from mozg_eval.spec.models import ToolKind
 from mozg_eval.storage.base import EventStore
@@ -112,7 +113,7 @@ class TrialRunner:
                 if isinstance(payload, End):
                     driver_end = payload
                     continue
-                if isinstance(payload, Start | CheckResult):
+                if isinstance(payload, Start | CheckResult | WorkspaceDiff):
                     payload = Error(
                         message=f"driver sent '{payload.type}', which only the core writes"
                     )

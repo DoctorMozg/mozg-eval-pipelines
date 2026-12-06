@@ -121,6 +121,14 @@ class CheckResult(StrictModel):
     detail: str = ""
 
 
+class WorkspaceDiff(StrictModel):
+    """What the run changed, as a git patch from the post-fixture tree; core-made, like checks."""
+
+    type: Literal["workspace_diff"] = "workspace_diff"
+    patch: str
+    truncated: bool = False
+
+
 type Payload = Annotated[
     Start
     | Message
@@ -134,7 +142,8 @@ type Payload = Annotated[
     | Log
     | Error
     | End
-    | CheckResult,
+    | CheckResult
+    | WorkspaceDiff,
     Field(discriminator="type"),
 ]
 

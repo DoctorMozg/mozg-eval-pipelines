@@ -14,7 +14,7 @@ BOOTSTRAP_RESAMPLES = 2000
 
 
 def trial_score(trial: TrialRecord, grades: Sequence[GradeResult], ablation: bool) -> float | None:
-    """Weighted share of applicable grades that passed; None when nothing could be graded."""
+    """Weighted credit of applicable grades; None when nothing could be graded."""
     if trial.status in ("error", "timeout"):
         return 0.0
     # In an ablation run "with" graders can only pass with the plugin, so they are indicators.
@@ -22,7 +22,7 @@ def trial_score(trial: TrialRecord, grades: Sequence[GradeResult], ablation: boo
     total = sum(g.weight for g in counted)
     if not counted or total == 0:
         return None
-    return sum(g.weight for g in counted if g.verdict == "pass") / total
+    return sum(g.weight * g.credit for g in counted) / total
 
 
 def arm_scores(

@@ -102,15 +102,14 @@ class TrialGrader:
         results = [self._expect(payloads)] if self.case.expect.skill is not None else []
         for grader in self.case.graders:
             verdict, detail = self._grade(grader, payloads)
-            results.append(
+            # The judge fills these placeholders in later, one per criterion it grades.
+            names = grader.items() if isinstance(grader, JudgeGrader) else [grader.name]
+            results += [
                 GradeResult(
-                    name=grader.name,
-                    verdict=verdict,
-                    detail=detail,
-                    weight=grader.weight,
-                    arm=grader.arm,
+                    name=name, verdict=verdict, detail=detail, weight=grader.weight, arm=grader.arm
                 )
-            )
+                for name in names
+            ]
         return results
 
     @staticmethod

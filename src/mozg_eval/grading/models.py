@@ -15,6 +15,19 @@ class GradeResult(StrictModel):
     detail: str = ""
     weight: float = 1.0
     arm: Arm = "both"
+    score: float | None = Field(
+        default=None,
+        ge=0,
+        le=1,
+        description="partial credit from a judge's scale; None counts the verdict",
+    )
+
+    @property
+    def credit(self) -> float:
+        """What the grade adds to a score: its scale score, else 1 for pass and 0 for fail."""
+        if self.score is not None:
+            return self.score
+        return 1.0 if self.verdict == "pass" else 0.0
 
 
 class JudgeSpend(StrictModel):
