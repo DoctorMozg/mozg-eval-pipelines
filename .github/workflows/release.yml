@@ -6,8 +6,15 @@ on:
   # A manual run builds and checks every binary but publishes nothing.
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
   binary:
+    needs: checks
     strategy:
       fail-fast: false
       matrix:
@@ -20,29 +27,55 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3
-      - name: Build
-        shell: bash
-        run: scripts/build-pyapp.sh "${{ matrix.target }}" dist
-      - name: Runs offline with no Python (Linux)
-        if: runner.os == 'Linux'
-        run: >
-          docker run --rm --network none -v "$PWD/dist:/d:ro" debian:bookworm-slim
-          sh -c '! command -v python3 && /d/mzeval-*-x86_64-unknown-linux-gnu --version'
-      - name: Runs (macOS, Windows)
-        if: runner.os != 'Linux'
+      - name: Check package version
+        id: package
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          binary=(dist/mzeval-*-"$TARGET"*)
-          "${binary[0]}" --version
+          version=$(uv version --short)
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package version $version"
+            exit 1
+          fi
+          suffix=
+          if [[ "$RUNNER_OS" == Windows ]]; then suffix=.exe; fi
+          echo "file=dist/mzeval-$version-$TARGET$suffix" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: scripts/build-pyapp.sh "$TARGET" dist
+      - name: Verify CLI offline without system Python (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          BINARY: ${{ steps.package.outputs.file }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          docker build -t mzeval-release-smoke - <<'DOCKERFILE'
+          FROM debian:bookworm-slim
+          RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+          DOCKERFILE
+          docker run --rm --network none -v "$PWD:/repo:ro" mzeval-release-smoke \
+            bash -ec '! command -v python3 && ! command -v python && bash /repo/scripts/smoke-pyapp.sh "$@"' \
+            smoke "/repo/$BINARY" "$VERSION"
+      - name: Verify CLI (macOS, Windows)
+        if: runner.os != 'Linux'
+        shell: bash
+        env:
+          BINARY: ${{ steps.package.outputs.file }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: bash scripts/smoke-pyapp.sh "$BINARY" "$VERSION"
       - uses: actions/upload-artifact@v7
         with:
           name: mzeval-${{ matrix.target }}
-          path: dist/mzeval-*
+          path: ${{ steps.package.outputs.file }}
+          if-no-files-found: error
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: binary
     runs-on: ubuntu-latest
     permissions:
@@ -55,4 +88,4 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
