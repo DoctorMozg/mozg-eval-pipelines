@@ -395,7 +395,7 @@ The importer reads 1.1 `case.yaml` files and writes `case.mzeval.yaml` next to t
 uv sync --frozen
 uv run --frozen pre-commit run --all-files   # mdformat, ruff, mypy --strict
 uv run --frozen pytest
-node --test tests/npm/                        # npm launcher and package layout
+node --test tests/npm/*.test.mjs              # npm launcher and package layout
 ```
 
 The CI workflow has separate `lint`, `test` and `npm` jobs. The release workflow runs them, builds each PyApp binary and the wheel, and exercises the CLI with fixtures before publishing. A manual run builds and verifies the artifacts. Only a pushed tag matching the package version publishes: the GitHub release, PyPI and npm, all through trusted publishing with no stored tokens. `scripts/npm-packages.mjs` turns the binaries into the `mozg-eval` npm package and one `@doctormozg/mozg-eval-<platform>` package per binary.

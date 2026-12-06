@@ -33,4 +33,4 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: node --test tests/npm/
+      - run: node --test tests/npm/*.test.mjs
