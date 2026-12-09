@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/hero/mozg-eval.webp" alt="mozg-eval: vendor-neutral evals for coding-agent setups" width="100%"></p>
+<p align="center"><img src="assets/hero/mozg-eval.webp?v=2" alt="mozg-eval: vendor-neutral evals for coding-agent setups" width="100%"></p>
 
 # mozg-eval
 
@@ -13,7 +13,7 @@
 
 A vendor-neutral eval runner for coding-agent setups. It tests a plugin or a whole harness (instructions, skills, subagents, hooks and MCP servers). One case file runs on Claude Code, Codex CLI, OpenCode and Pi and answers three questions: does the right skill fire (and stay silent on near-misses), does the agent do the job once it fires, and is the setup better than the agent without it. The CLI is `mzeval`. Python 3.13, Apache-2.0.
 
-<p align="center"><img src="assets/gifs/three-questions.gif" alt="Three questions one case file answers: trigger, task and uplift" width="100%"></p>
+<p align="center"><img src="assets/gifs/three-questions.gif?v=2" alt="Three questions one case file answers: trigger, task and uplift" width="100%"></p>
 
 ```yaml
 # tests/action-smoke/memory-note-fire/case.mzeval.yaml
@@ -45,7 +45,7 @@ That output comes from the test suite's fake `claude`, which replays a recorded 
 
 ## See it catch a misroute
 
-<p align="center"><img src="assets/gifs/skill-misroute.gif" alt="The eval fails a near-miss case when Claude fires changelog-entry for a release question, then passes after a two-line description fix" width="100%"></p>
+<p align="center"><img src="assets/gifs/skill-misroute.gif?v=2" alt="The eval fails a near-miss case when Claude fires changelog-entry for a release question, then passes after a two-line description fix" width="100%"></p>
 
 ```sh
 git clone https://github.com/DoctorMozg/mozg-eval-pipelines && cd mozg-eval-pipelines
@@ -135,7 +135,7 @@ graders:
 drivers: { exclude: [pi] }
 ```
 
-<p align="center"><img src="assets/gifs/near-miss-routing.gif" alt="A near-miss case: the prompt mentions the changelog but belongs to release-check, so changelog-entry must not fire" width="100%"></p>
+<p align="center"><img src="assets/gifs/near-miss-routing.gif?v=2" alt="A near-miss case: the prompt mentions the changelog but belongs to release-check, so changelog-entry must not fire" width="100%"></p>
 
 - `expect.skill` is graded as labelled routing data. It feeds per-skill precision, recall and the confusion matrix.
 - `bundle` lists the plugin directories loaded for the case. `tools` are canonical kinds (`skill`, `subagent`, `read`, `write`, `edit`, `glob`, `grep`, `shell`, `ask_user`, `web_search`, `web_fetch`) and are the only tools the session gets. A driver without web tools (pi) offers none for the web kinds; Codex reports `web_search` calls but doesn't enforce the list. Leave `tools` out for the agent's default set, or write `tools: []` for none.
@@ -149,7 +149,7 @@ drivers: { exclude: [pi] }
 
 Each trial runs in a temp HOME so your own skills, hooks and settings don't leak in. Claude trials also leave out your claude.ai connectors. A harness is written into that temp HOME, so it is the only setup the agent sees.
 
-<p align="center"><img src="assets/gifs/one-case-four-agents.gif" alt="One case file fans out to Claude Code, Codex CLI, OpenCode, Pi and Antigravity CLI, and each reports the same canonical events" width="100%"></p>
+<p align="center"><img src="assets/gifs/one-case-four-agents.gif?v=2" alt="One case file fans out to Claude Code, Codex CLI, OpenCode, Pi and Antigravity CLI, and each reports the same canonical events" width="100%"></p>
 
 | Agent           | `--driver` | How it runs                                                                                    | Auth from the environment                                                                    |
 | --------------- | ---------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -198,7 +198,7 @@ mzeval compare <run-id> --harness none --harness my-rules
 mzeval scorecard <run-id> --harness none --harness my-rules   # per criterion
 ```
 
-<p align="center"><img src="assets/gifs/harness-ab.gif" alt="The same prompt runs with no harness and with the my-rules harness, then mzeval compare pairs the results" width="100%"></p>
+<p align="center"><img src="assets/gifs/harness-ab.gif?v=2" alt="The same prompt runs with no harness and with the my-rules harness, then mzeval compare pairs the results" width="100%"></p>
 
 [examples/cases/my-rules](examples/cases/my-rules) holds six cases built from those rules, such as short commit messages and secrets kept out of replies.
 
@@ -388,7 +388,7 @@ flowchart LR
 
 Graders never see vendor JSON, only canonical events, and the workspace patch a diff-focused judge reads is stored as an event too. That is why a stored run can be regraded, re-judged or judged pairwise without running the agent again.
 
-<p align="center"><img src="assets/gifs/pipeline.gif" alt="Pipeline: drivers feed events to graders and stats, then to stores, exit code, JUnit and report; rejudge regrades a stored run" width="100%"></p>
+<p align="center"><img src="assets/gifs/pipeline.gif?v=2" alt="Pipeline: drivers feed events to graders and stats, then to stores, exit code, JUnit and report; rejudge regrades a stored run" width="100%"></p>
 
 ## Migrating from `claude plugin eval`
 
