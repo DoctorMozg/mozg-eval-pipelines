@@ -149,7 +149,7 @@ drivers: { exclude: [pi] }
 
 Each trial runs in a temp HOME so your own skills, hooks and settings don't leak in. Claude trials also leave out your claude.ai connectors. A harness is written into that temp HOME, so it is the only setup the agent sees.
 
-<p align="center"><img src="assets/gifs/one-case-four-agents.gif" alt="One case file fans out to Claude Code, Codex CLI, OpenCode and Pi" width="100%"></p>
+<p align="center"><img src="assets/gifs/one-case-four-agents.gif" alt="One case file fans out to Claude Code, Codex CLI, OpenCode, Pi and Antigravity CLI, and each reports the same canonical events" width="100%"></p>
 
 | Agent           | `--driver` | How it runs                                                                                    | Auth from the environment                                                                    |
 | --------------- | ---------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |

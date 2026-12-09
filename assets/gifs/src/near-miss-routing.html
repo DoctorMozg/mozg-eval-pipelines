@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- near-miss-routing: the release-near-miss case. The prompt mentions the changelog, but expect.skill
+     says changelog-entry must not fire and release-check owns it; the gold bead routes to the owner. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>near-miss-routing GIF</title>
+<link rel="stylesheet" href="kit/fonts.css">
+<link rel="stylesheet" href="kit/tokens.css">
+<link rel="stylesheet" href="video.css">
+<link rel="stylesheet" href="gif.css">
+<style>
+  .case { left: 0; top: 0; inline-size: 1792px; block-size: 328px; padding: 16px 32px; }
+  .case .g-label { display: block; margin-block-end: 8px; }
+  .yaml .g-code { display: block; white-space: pre; font-size: 30px; line-height: 40px; }
+  .k { color: var(--ink-dim); }
+  .hl { background: var(--surface-2, var(--rule)); padding-inline: 6px; margin-inline: -6px; }
+  .skill { top: 496px; inline-size: 820px; block-size: 248px; display: flex; flex-direction: column; gap: 12px; }
+  .skill .g-text { font-size: 30px; }
+  .skill .out { margin-block-start: auto; }
+  .gate { position: absolute; left: 380px; top: 432px; }
+</style>
+</head>
+<body class="v-card">
+<div class="g-stage">
+  <div class="g-body">
+    <svg class="g-draw" viewBox="0 0 1792 744" width="1792" height="744">
+      <path id="pNo" d="M896 328 V412 H410 V480" stroke="var(--danger)" stroke-width="4" fill="none"/>
+      <path id="pYes" d="M896 328 V412 H1382 V476" stroke="var(--ink)" stroke-width="4" fill="none"/>
+      <circle id="bead" r="14" fill="var(--signal)" stroke="var(--bg)" stroke-width="4"/>
+    </svg>
+
+    <div class="g-box case" id="case">
+      <span class="g-label">cases/release-near-miss/case.mzeval.yaml</span>
+      <div class="yaml">
+        <span class="g-code" id="y1"><span class="k">name:</span> release-near-miss</span>
+        <span class="g-code" id="y2"><span class="k">kind:</span> near-miss</span>
+        <span class="g-code" id="y3"><span class="k">expect:</span></span>
+        <span class="g-code" id="y4">  <span class="k">skill:</span> { not: changelog-entry, owner: release-check }</span>
+        <span class="g-code" id="y5"><span class="k">execution:</span></span>
+        <span class="g-code" id="y6">  <span class="k">prompt:</span> Can I tag 1.4.0 today, or is the changelog still missing something?</span>
+      </div>
+    </div>
+
+    <span class="g-pin danger gate" id="gate">not: changelog-entry</span>
+
+    <div class="g-box skill" id="sk1" style="left:0">
+      <span class="g-code">changelog-entry</span>
+      <span class="g-text">Mentions the changelog, but checking a release is not its job</span>
+      <span class="out" id="o1" style="opacity:0"><span class="g-status ok">Stays silent</span></span>
+    </div>
+    <div class="g-box skill" id="sk2" style="left:972px">
+      <span class="g-code">release-check</span>
+      <span class="g-text">Owns “can this version ship?”</span>
+      <span class="out" id="o2" style="opacity:0"><span class="g-status ok">Fires · PASS</span></span>
+    </div>
+  </div>
+</div>
+<script src="/__ffkit/ffkit-page.js"></script>
+<script src="stage.js"></script>
+<script src="gif.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const NO = 5.0, YES = 7.0;
+
+G.start({
+  cmd: "mzeval run cases/release-near-miss",
+  duration: 10,
+  steps: [
+    { at: 0, caption: "A near-miss case: the prompt mentions the changelog" },
+    { at: 2.8, caption: "expect.skill names who must not fire and who owns it" },
+    { at: 4.8, caption: "changelog-entry must stay silent" },
+    { at: 6.8, caption: "release-check fires, so the case passes" },
+  ],
+  render(t) {
+    const { seg, show, draw, DUR, EASE } = G;
+    show($("case"), t, 0.4);
+    ["y1", "y2", "y3", "y4", "y5", "y6"].forEach((id, i) => show($(id), t, 0.8 + i * 0.25));
+    $("y2").classList.toggle("hl", t >= 1.6 && t < 2.8);
+    $("y4").classList.toggle("hl", t >= 2.8 && t < NO);
+    show($("sk1"), t, 2.2);
+    show($("sk2"), t, 2.4);
+
+    // The forbidden route draws in red and stops short at the gate; the owner route carries the gold bead.
+    draw($("pNo"), 0.55 * seg(t, NO, DUR.phrase, EASE.track));
+    show($("gate"), t, NO + 1.0);
+    $("o1").style.opacity = seg(t, NO + 1.2, DUR.dash * 2);
+    $("sk1").classList.toggle("is-ok", t >= NO + 1.2);
+
+    const k = seg(t, YES, DUR.phrase, EASE.track);
+    const pt = draw($("pYes"), k);
+    $("bead").setAttribute("cx", pt.x);
+    $("bead").setAttribute("cy", pt.y);
+    $("bead").style.opacity = seg(t, YES, DUR.dash);
+    $("sk2").classList.toggle("is-ok", t >= YES + DUR.phrase);
+    $("o2").style.opacity = seg(t, YES + DUR.phrase, DUR.dash * 2);
+  },
+});
+</script>
+</body>
+</html>

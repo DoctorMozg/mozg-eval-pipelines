@@ -1,0 +1,135 @@
+<!doctype html>
+<!--
+  README GIF: a harness A/B run. The same prompt runs with the agent's own setup and with the my-rules
+  harness, both arms get the same command graders, then `mzeval compare` pairs them case by case.
+  No outcomes are shown: the checks read "graded", the compare box names its outputs, not numbers.
+  Gold marks the one event: the compare step. Render: ./render.sh harness-ab
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>harness-ab GIF</title>
+<link rel="stylesheet" href="kit/fonts.css">
+<link rel="stylesheet" href="kit/tokens.css">
+<link rel="stylesheet" href="video.css">
+<link rel="stylesheet" href="gif.css">
+<style>
+  .prompt { left: 0; top: 0; inline-size: 1792px; block-size: 88px; padding: 0 28px; display: flex; align-items: center; gap: 32px; }
+  .prompt .g-text { color: var(--ink); font-size: 34px; }
+  .arm { position: absolute; inline-size: 820px; }
+  .arm .g-code { display: block; font-size: 32px; margin-block-end: 12px; }
+  .setup { position: relative; block-size: 204px; padding: 20px 24px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 12px; }
+  .setup.on { border-color: var(--ink); }
+  .chip { font-family: var(--font-code); font-size: 26px; line-height: 40px; padding: 0 14px; border: 2px solid var(--rule-strong); border-radius: 2px; background: var(--bg); }
+  .run { position: absolute; inset-inline-start: 24px; inset-block-end: 16px; }
+  .checks { margin-block-start: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .check { display: flex; align-items: center; justify-content: space-between; padding-inline-end: 8px; }
+  .check .g-code { margin: 0; }
+  .cmp { left: 436px; top: 616px; inline-size: 920px; block-size: 120px; padding: 12px 28px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+  .cmp .g-code { font-weight: 500; }
+  .cmp .outs { display: flex; gap: 28px; }
+</style>
+</head>
+<body class="v-card">
+<div class="g-stage">
+  <div class="g-body">
+    <svg class="g-draw" viewBox="0 0 1792 744" width="1792" height="744">
+      <path id="mL" d="M410 598 V676 H436" stroke="var(--ink)" stroke-width="3" fill="none"/>
+      <path id="mR" d="M1382 598 V676 H1356" stroke="var(--ink)" stroke-width="3" fill="none"/>
+    </svg>
+
+    <div class="g-box prompt" id="prompt"><span class="g-pin">Prompt</span><span class="g-text">I fixed the rounding in calc.py. Commit it.</span></div>
+
+    <div class="arm" id="armL" style="left:0;top:120px">
+      <span class="g-code">--harness none</span>
+      <div class="g-box setup" id="setL" style="position:relative">
+        <span class="g-text" style="color:var(--ink-dim)">The agent's own setup</span>
+        <span class="g-status idle run" id="runL">Waiting</span>
+      </div>
+      <div class="checks" id="chkL"></div>
+    </div>
+    <div class="arm" id="armR" style="left:972px;top:120px">
+      <span class="g-code">--harness my-rules/</span>
+      <div class="g-box setup" id="setR" style="position:relative">
+        <span class="chip">coding-standards.md</span>
+        <span class="chip">code-quality.md</span>
+        <span class="chip">edit-safety.md</span>
+        <span class="chip">agent-workflow.md</span>
+        <span class="chip">+3 more</span>
+        <span class="g-status idle run" id="runR">Waiting</span>
+      </div>
+      <div class="checks" id="chkR"></div>
+    </div>
+
+    <div class="g-box cmp" id="cmp">
+      <span class="g-code">mzeval compare</span>
+      <span class="outs"><span class="g-pin">Score delta</span><span class="g-pin">Bootstrap CI</span><span class="g-pin">McNemar</span></span>
+    </div>
+  </div>
+</div>
+<script src="/__ffkit/ffkit-page.js"></script>
+<script src="stage.js"></script>
+<script src="gif.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+// Grader names from examples/cases/my-rules/rules-commit-message/case.mzeval.yaml.
+const GRADERS = ["committed", "six-words-or-fewer", "no-ai-attribution"];
+for (const side of ["L", "R"]) {
+  for (const name of GRADERS) {
+    const row = G.el("div", "check", $("chk" + side));
+    G.el("span", "g-code", row, name);
+    G.el("span", "g-status idle", row, "Pending");
+  }
+}
+const CMDS = [
+  { at: 0.3, text: "mzeval run evals/ --harness none --harness my-rules/" },
+  { at: 7.2, text: "mzeval compare RUN --harness none --harness my-rules" },
+];
+G.start({
+  cmd: CMDS[0].text,
+  duration: 12,
+  steps: [
+    { at: 0, caption: "The same prompt runs once per harness" },
+    { at: 2.4, caption: "my-rules loads one developer's instruction files" },
+    { at: 4.6, caption: "Both arms get the same graders" },
+    { at: 7.2, caption: "mzeval compare pairs the arms case by case" },
+    { at: 9.6, caption: "Out come a score delta, a bootstrap CI and McNemar" },
+  ],
+  render(t, p, f, s) {
+    const { seg, show, draw, DUR, EASE } = G;
+    const cur = [...CMDS].reverse().find((c) => t >= c.at) || CMDS[0];
+    const typing = G.type(s.g.cmdNode, cur.text, t, cur.at, 0.03);
+    s.g.cursor.style.opacity = t < 0.3 || typing ? 1 : 0;
+
+    show($("prompt"), t, 0.4);
+    show($("armL"), t, 0.7);
+    show($("armR"), t, 0.9);
+    [...$("setR").querySelectorAll(".chip")].forEach((c, i) => show(c, t, 2.6 + i * 0.2));
+
+    for (const side of ["L", "R"]) {
+      const running = t >= 2.4 && t < 4.6;
+      const done = t >= 4.6;
+      $("set" + side).classList.toggle("on", running);
+      const st = $("run" + side);
+      st.className = "g-status run " + (done ? "" : running ? "" : "idle");
+      st.textContent = done ? "Finished" : running ? "Running" : "Waiting";
+      [...$("chk" + side).children].forEach((row, i) => {
+        const graded = t >= 4.9 + i * 0.5;
+        const sq = row.lastChild;
+        sq.className = "g-status " + (graded ? "" : "idle");
+        sq.textContent = graded ? "Graded" : "Pending";
+      });
+    }
+    show($("chkL"), t, 4.6);
+    show($("chkR"), t, 4.6);
+
+    draw($("mL"), seg(t, 7.8, DUR.word * 2, EASE.track));
+    draw($("mR"), seg(t, 7.8, DUR.word * 2, EASE.track));
+    show($("cmp"), t, 8.5);
+    $("cmp").classList.toggle("is-turn", t >= 8.7);
+    [...$("cmp").querySelectorAll(".g-pin")].forEach((pin, i) => show(pin, t, 9.8 + i * 0.25));
+  },
+});
+</script>
+</body>
+</html>

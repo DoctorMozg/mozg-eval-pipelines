@@ -1,0 +1,116 @@
+<!doctype html>
+<!-- three-questions: one case file branches into the three questions it answers (trigger, task, uplift). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>three-questions GIF</title>
+<link rel="stylesheet" href="kit/fonts.css">
+<link rel="stylesheet" href="kit/tokens.css">
+<link rel="stylesheet" href="video.css">
+<link rel="stylesheet" href="gif.css">
+<style>
+  .case { left: 636px; top: 0; inline-size: 520px; block-size: 88px; box-sizing: border-box; display: flex; align-items: center; gap: 16px; border-color: var(--ink); }
+  .col { position: absolute; top: 184px; inline-size: 544px; block-size: 560px; }
+  .col h2 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 56px; line-height: 64px; letter-spacing: -0.02em; }
+  .col .g-text { margin-block-start: 8px; }
+  .rows { position: absolute; inset-inline: 0; top: 160px; display: flex; flex-direction: column; }
+  .row { white-space: nowrap; display: flex; align-items: center; justify-content: space-between; block-size: 80px; border-block-end: 2px solid var(--rule); opacity: 0; }
+  .row .g-status { opacity: 0; }
+  .bars { position: absolute; inset-inline: 0; top: 200px; block-size: 280px; border-block-end: 3px solid var(--ink); }
+  .bar { position: absolute; bottom: 0; inline-size: 150px; block-size: 0; }
+  .bar.without { left: 72px; background: var(--rule-strong); }
+  .bar.with { left: 312px; background: var(--signal); }
+  .bar-label { position: absolute; top: 496px; inline-size: 150px; text-align: center; }
+</style>
+</head>
+<body class="v-card">
+<div class="g-stage">
+  <div class="g-body">
+    <svg class="g-draw" viewBox="0 0 1792 744" width="1792" height="744">
+      <path id="bus" d="M896 88 V128 M272 128 H1520" stroke="var(--ink)" stroke-width="3" fill="none"/>
+      <path id="b1" d="M272 128 V168" stroke="var(--ink)" stroke-width="3" fill="none"/>
+      <path id="b2" d="M896 128 V168" stroke="var(--ink)" stroke-width="3" fill="none"/>
+      <path id="b3" d="M1520 128 V168" stroke="var(--ink)" stroke-width="3" fill="none"/>
+      <path id="r1" d="M600 184 V744" stroke="var(--rule-strong)" stroke-width="2" fill="none"/>
+      <path id="r2" d="M1192 184 V744" stroke="var(--rule-strong)" stroke-width="2" fill="none"/>
+    </svg>
+
+    <div class="g-box case" id="case"><i data-icon="file-text"></i><span class="g-code">case.mzeval.yaml</span></div>
+
+    <div class="col" id="c1" style="left:0">
+      <h2>Trigger</h2>
+      <p class="g-text">Does the right skill fire?</p>
+      <div class="rows">
+        <div class="row"><span class="g-code">kind: fire</span><span class="g-status ok">Fires</span></div>
+        <div class="row"><span class="g-code">kind: near-miss</span><span class="g-status ok">Silent</span></div>
+      </div>
+    </div>
+
+    <div class="col" id="c2" style="left:624px">
+      <h2>Task</h2>
+      <p class="g-text">Does it do the job?</p>
+      <div class="rows">
+        <div class="row"><span class="g-code">file_changed</span><span class="g-status ok">Pass</span></div>
+        <div class="row"><span class="g-code">tool_called</span><span class="g-status ok">Pass</span></div>
+        <div class="row"><span class="g-code">judge</span><span class="g-status ok">Pass</span></div>
+      </div>
+    </div>
+
+    <div class="col" id="c3" style="left:1248px">
+      <h2>Uplift</h2>
+      <p class="g-text">Better than without it?</p>
+      <div class="rows"><div class="row" id="abl"><span class="g-code">--ablation</span><span class="g-pin idle">Two arms</span></div></div>
+      <div class="bars">
+        <div class="bar without" id="bw"></div>
+        <div class="bar with" id="bb"></div>
+      </div>
+      <span class="g-label bar-label" style="left:72px">Without</span>
+      <span class="g-label bar-label" style="left:312px">With</span>
+    </div>
+  </div>
+</div>
+<script src="/__ffkit/ffkit-page.js"></script>
+<script src="stage.js"></script>
+<script src="gif.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const COLS = [
+  { col: "c1", branch: "b1", at: 1.6 },
+  { col: "c2", branch: "b2", at: 3.8 },
+  { col: "c3", branch: "b3", at: 6.4 },
+];
+G.start({
+  cmd: "mzeval run evals/ --ablation",
+  duration: 10.5,
+  steps: [
+    { at: 0, caption: "One case file" },
+    { at: 1.6, caption: "Trigger: the right skill fires, and only that one" },
+    { at: 3.8, caption: "Task: once it fires, the agent does the job" },
+    { at: 6.4, caption: "Uplift: the same case with and without the plugin" },
+    { at: 9.0, caption: "One case file answers all three" },
+  ],
+  render(t) {
+    const { seg, show, draw, DUR, EASE } = G;
+    show($("case"), t, 0.6);
+    draw($("bus"), seg(t, 1.0, DUR.word, EASE.track));
+    show($("r1"), t, 1.2);
+    show($("r2"), t, 1.2);
+    COLS.forEach((c) => {
+      draw($(c.branch), seg(t, c.at - 0.2, DUR.dash * 2, EASE.track));
+      show($(c.col), t, c.at);
+      const rows = [...$(c.col).querySelectorAll(".row")];
+      rows.forEach((row, i) => {
+        const at = c.at + 0.5 + i * 0.6;
+        show(row, t, at);
+        const status = row.querySelector(".g-status");
+        if (status) status.style.opacity = seg(t, at + 0.35, DUR.dash);
+      });
+    });
+    // Uplift is the one gold signal: the "with" arm rises past the baseline at the payoff.
+    $("bw").style.blockSize = `${130 * seg(t, 7.4, DUR.word, EASE.track)}px`;
+    $("bb").style.blockSize = `${220 * seg(t, 8.2, DUR.word, EASE.track)}px`;
+  },
+});
+</script>
+</body>
+</html>

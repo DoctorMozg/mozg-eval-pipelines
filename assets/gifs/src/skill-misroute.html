@@ -1,0 +1,150 @@
+<!doctype html>
+<!-- skill-misroute: examples/demo/skill-misroute/run.sh in one loop. A release question routes to
+     changelog-entry (run 1 fails the near-miss), the two descriptions are narrowed, run 2 passes. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>skill-misroute GIF</title>
+<link rel="stylesheet" href="kit/fonts.css">
+<link rel="stylesheet" href="kit/tokens.css">
+<link rel="stylesheet" href="video.css">
+<link rel="stylesheet" href="gif.css">
+<style>
+  .prompt { left: 0; top: 0; inline-size: 800px; block-size: 176px; display: flex; flex-direction: column; gap: 8px; }
+  .prompt .g-text { color: var(--ink); font-size: 32px; }
+  .skill { left: 0; inline-size: 800px; block-size: 252px; display: flex; flex-direction: column; gap: 8px; }
+  .skill .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .skill .g-code { font-weight: 500; }
+  .desc { position: relative; flex: 1; }
+  .desc span { position: absolute; inset: 0; font-size: 26px; line-height: 36px; color: var(--ink-soft); }
+  .skill .g-pin { font-size: 24px; }
+
+  .ledger { position: absolute; left: 864px; top: 0; inline-size: 928px; }
+  .hdr { position: relative; block-size: 48px; border-block-end: 3px solid var(--ink); }
+  .hdr span { position: absolute; inset-inline-start: 0; inset-block-start: 0; }
+  .row { display: flex; align-items: center; gap: 24px; block-size: 64px; border-block-end: 2px solid var(--rule); }
+  .row .g-status { inline-size: 120px; font-size: 26px; }
+  .row .g-code { font-size: 28px; inline-size: 360px; }
+  .row .fired { font-family: var(--font-code); font-size: 26px; color: var(--ink-soft); white-space: nowrap; }
+  .exit { display: flex; align-items: center; gap: 24px; block-size: 72px; }
+  .exit .g-text { font-size: 26px; }
+  .cmp { display: flex; flex-direction: column; gap: 8px; padding-block-start: 16px; border-block-start: 3px solid var(--ink); }
+  .cmp .g-code { font-size: 28px; line-height: 40px; }
+  .stack { position: relative; }
+  .stack > * { position: absolute; inset-inline-start: 0; }
+</style>
+</head>
+<body class="v-card">
+<div class="g-stage">
+  <div class="g-body">
+    <div class="g-box prompt" id="prompt">
+      <span class="g-label">The prompt</span>
+      <span class="g-text">“Can I tag 1.4.0 today, or is the changelog still missing something?”</span>
+    </div>
+
+    <div class="g-box skill" id="sk1" style="top:208px">
+      <span class="head"><span class="g-code">changelog-entry</span>
+        <span class="g-pin danger" id="claim">Claims release questions</span></span>
+      <span class="desc">
+        <span id="d1old">Handles anything to do with CHANGELOG.md, such as adding entries, reviewing what it says, or checking whether it is complete before a release.</span>
+        <span id="d1new" style="opacity:0">Adds an entry for a change to CHANGELOG.md. Use when the user asks to log, note or record a change, fix or feature in the changelog. Not for deciding whether a release is ready.</span>
+      </span>
+    </div>
+    <div class="g-box skill" id="sk2" style="top:492px">
+      <span class="head"><span class="g-code">release-check</span>
+        <span class="g-pin idle" id="reads">Reads as “publish”</span></span>
+      <span class="desc">
+        <span id="d2old">Tags and publishes a release: bumps the version, creates the git tag and pushes it.</span>
+        <span id="d2new" style="opacity:0">Checks whether the project is ready to tag a release. Use when the user asks if a version can be tagged or released, or what is missing before a release.</span>
+      </span>
+    </div>
+
+    <div class="ledger" id="ledger">
+      <div class="hdr">
+        <span class="g-label" id="h1">Run 1 · plugin as shipped · Claude Haiku</span>
+        <span class="g-label" id="h2" style="opacity:0">Run 2 · after the fix</span>
+      </div>
+      <div id="rows"></div>
+      <div class="exit stack" id="exitRow">
+        <span class="exit" id="x1" style="opacity:0"><span class="g-status danger">exit code 1</span><span class="g-text">below threshold: release-near-miss</span></span>
+        <span class="exit" id="x2" style="opacity:0"><span class="g-status ok">exit code 0</span><span class="g-text">6 of 6 trials pass</span></span>
+      </div>
+      <div class="cmp" id="cmp" style="opacity:0">
+        <span class="g-label">mzeval compare run 2 run 1</span>
+        <span class="g-code">release-near-miss: delta +1.00</span>
+        <span class="g-code">delta score +0.50 (95% CI +0.00 to +1.00)</span>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/__ffkit/ffkit-page.js"></script>
+<script src="stage.js"></script>
+<script src="gif.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const RUN1 = 2.8, EXIT1 = 5.0, FIX = 6.4, RUN2 = 9.6, EXIT2 = 12.0, CMP = 13.2;
+const TRIALS = [
+  ["changelog-fire #1", true], ["changelog-fire #2", true], ["changelog-fire #3", true],
+  ["release-near-miss #1", false], ["release-near-miss #2", false], ["release-near-miss #3", false],
+];
+
+G.start({
+  cmd: "examples/demo/skill-misroute/run.sh",
+  duration: 16,
+  steps: [
+    { at: 0, caption: "A release question that mentions the changelog" },
+    { at: 2.6, caption: "Run 1: Haiku fires changelog-entry in 3 of 3 runs" },
+    { at: 6.2, caption: "The fix: two narrower skill descriptions" },
+    { at: 9.4, caption: "Run 2: the same cases, 6 of 6 pass" },
+    { at: 13.0, caption: "mzeval compare: the near-miss case gains +1.00" },
+  ],
+  setup() {
+    const rows = TRIALS.map(([name, routedRight]) => {
+      const row = G.el("div", "row", $("rows"));
+      const st = G.el("span", "g-status", row);
+      G.el("span", "g-code", row, name);
+      const fired = G.el("span", "fired", row);
+      return { row, st, fired, routedRight };
+    });
+    return { rows };
+  },
+  render(t, p, f, s) {
+    const { seg, show, DUR } = G;
+    show($("prompt"), t, 0.4);
+    show($("sk1"), t, 0.7);
+    show($("sk2"), t, 0.9);
+    $("claim").style.opacity = seg(t, 1.6, DUR.dash * 2) * (1 - seg(t, FIX + 0.2, DUR.dash));
+    $("reads").style.opacity = seg(t, 1.8, DUR.dash * 2) * (1 - seg(t, FIX + 0.8, DUR.dash));
+    show($("ledger"), t, RUN1 - 0.3);
+
+    // The fix is the one gold moment: the culprit description is rewritten while it holds the signal.
+    const fixing = t >= FIX && t < RUN2;
+    $("sk1").classList.toggle("is-turn", fixing);
+    $("sk1").classList.toggle("is-ok", t >= RUN2);
+    $("sk2").classList.toggle("is-ok", t >= RUN2);
+    const k1 = seg(t, FIX + 0.2, DUR.word), k2 = seg(t, FIX + 0.8, DUR.word);
+    $("d1old").style.opacity = 1 - k1; $("d1new").style.opacity = k1;
+    $("d2old").style.opacity = 1 - k2; $("d2new").style.opacity = k2;
+
+    const second = t >= RUN2;
+    $("h1").style.opacity = 1 - seg(t, RUN2 - 0.2, DUR.dash);
+    $("h2").style.opacity = seg(t, RUN2 - 0.2, DUR.dash);
+    s.rows.forEach((r, i) => {
+      const at = (second ? RUN2 + 0.2 : RUN1) + i * 0.3;
+      r.row.style.opacity = second ? 1 : seg(t, at, DUR.dash * 2);
+      const landed = t >= at;
+      const pass = second ? landed : r.routedRight;
+      const shown = second || landed;
+      r.st.className = "g-status " + (!shown || (second && !landed) ? "idle" : pass ? "ok" : "danger");
+      r.st.textContent = second && !landed ? "…" : pass ? "PASS" : "FAIL";
+      const skill = second && landed && !r.routedRight ? "release-check" : "changelog-entry";
+      r.fired.textContent = second && !landed ? "" : "skills: " + skill;
+    });
+    $("x1").style.opacity = seg(t, EXIT1, DUR.dash * 2) * (1 - seg(t, RUN2 - 0.2, DUR.dash));
+    $("x2").style.opacity = seg(t, EXIT2, DUR.dash * 2);
+    show($("cmp"), t, CMP);
+  },
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<!--
+  README GIF: the run pipeline (README "Pipeline" mermaid). Drivers emit canonical events, graders read only
+  those, stats run over the trials, results go to the stores and to the exit code, JUnit and report.
+  Then `mzeval rejudge` loops a stored run back to the graders with no agent run.
+  Gold marks the one moving thing: the bead carrying a run. Render: ./render.sh pipeline
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pipeline GIF</title>
+<link rel="stylesheet" href="kit/fonts.css">
+<link rel="stylesheet" href="kit/tokens.css">
+<link rel="stylesheet" href="video.css">
+<link rel="stylesheet" href="gif.css">
+<style>
+  .node { block-size: 220px; top: 150px; padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
+  .node .g-title { font-size: 38px; }
+  .node .g-text { font-size: 28px; line-height: 36px; }
+  .node .g-code { font-size: 28px; line-height: 36px; }
+  .node.on, .out.on { border-color: var(--ink); }
+  .drivers { left: 0; top: 70px; inline-size: 270px; block-size: 380px; }
+  .drivers .g-code { font-size: 30px; line-height: 44px; }
+  .out { left: 1494px; inline-size: 298px; padding: 18px 24px; display: flex; flex-direction: column; gap: 6px; }
+  .out .g-title { font-size: 36px; }
+  .out .g-text { font-size: 28px; line-height: 36px; }
+  .rj { position: absolute; left: 720px; top: 664px; display: flex; align-items: center; gap: 24px; white-space: nowrap; }
+  .rj .g-code { font-weight: 500; }
+</style>
+</head>
+<body class="v-card">
+<div class="g-stage">
+  <div class="g-body">
+    <svg class="g-draw" viewBox="0 0 1792 744" width="1792" height="744">
+      <path d="M270 260 H1440" stroke="var(--rule-strong)" stroke-width="3" fill="none"/>
+      <path id="a1" d="M270 260 H340" stroke="var(--ink)" stroke-width="4" fill="none"/>
+      <path id="a2" d="M660 260 H730" stroke="var(--ink)" stroke-width="4" fill="none"/>
+      <path id="a3" d="M1050 260 H1120" stroke="var(--ink)" stroke-width="4" fill="none"/>
+      <path id="a4" d="M1410 260 H1440 V130 H1494" stroke="var(--ink)" stroke-width="4" fill="none"/>
+      <path id="a5" d="M1410 260 H1440 V444 H1494" stroke="var(--ink)" stroke-width="4" fill="none"/>
+      <path id="loop" d="M1643 544 V640 H890 V370" stroke="var(--ink)" stroke-width="4" fill="none"/>
+      <circle id="bead" r="14" fill="var(--signal)" stroke="var(--bg)" stroke-width="4"/>
+    </svg>
+
+    <div class="g-box node drivers" id="n0">
+      <span class="g-title">Drivers</span>
+      <span class="g-code">claude</span><span class="g-code">codex</span><span class="g-code">opencode</span><span class="g-code">pi</span><span class="g-code">agy</span>
+    </div>
+    <div class="g-box node" id="n1" style="left:340px;inline-size:320px"><span class="g-title">Canonical events</span><span class="g-code">events.jsonl</span></div>
+    <div class="g-box node" id="n2" style="left:730px;inline-size:320px"><span class="g-title">Graders</span><span class="g-text">deterministic, then judge</span></div>
+    <div class="g-box node" id="n3" style="left:1120px;inline-size:290px"><span class="g-title">Stats</span><span class="g-text">Wilson, McNemar, bootstrap</span></div>
+
+    <div class="g-box out" id="o1" style="top:30px;block-size:200px"><span class="g-title">Results</span><span class="g-text">exit code</span><span class="g-text">JUnit</span><span class="g-text">HTML report</span></div>
+    <div class="g-box out" id="o2" style="top:344px;block-size:200px"><span class="g-title">Stores</span><span class="g-text">SQLite and disk</span><span class="g-code">.mzeval/</span></div>
+
+    <div class="rj" id="rj"><span class="g-pin">Stored run</span><span class="g-code">mzeval rejudge</span><span class="g-text">no agent run</span></div>
+  </div>
+</div>
+<script src="/__ffkit/ffkit-page.js"></script>
+<script src="stage.js"></script>
+<script src="gif.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const CMDS = [
+  { at: 0.3, text: "mzeval run evals/ --driver claude" },
+  { at: 7.0, text: "mzeval rejudge RUN evals/" },
+];
+// Each hop: arrow id, node it lights, when the bead starts on it.
+const HOPS = [
+  { path: "a1", node: "n1", at: 1.9 },
+  { path: "a2", node: "n2", at: 2.9 },
+  { path: "a3", node: "n3", at: 3.9 },
+  { path: "a5", node: "o2", at: 4.9 },
+];
+G.start({
+  cmd: CMDS[0].text,
+  duration: 11.6,
+  steps: [
+    { at: 0, caption: "Each driver turns vendor JSON into canonical events" },
+    { at: 2.9, caption: "Graders read only those events" },
+    { at: 3.9, caption: "Stats run over all the trials" },
+    { at: 4.9, caption: "Results go to the stores, exit code, JUnit and report" },
+    { at: 7.0, caption: "rejudge regrades a stored run with no agent cost" },
+  ],
+  render(t, p, f, s) {
+    const { seg, show, draw, DUR, EASE } = G;
+    const cur = [...CMDS].reverse().find((c) => t >= c.at) || CMDS[0];
+    const typing = G.type(s.g.cmdNode, cur.text, t, cur.at, 0.04);
+    s.g.cursor.style.opacity = t < 0.3 || typing ? 1 : 0;
+
+    ["n0", "n1", "n2", "n3"].forEach((id, i) => show($(id), t, 0.4 + i * 0.15));
+    show($("o1"), t, 1.0);
+    show($("o2"), t, 1.15);
+    $("n0").classList.toggle("on", t >= 1.6 && t < 2.6);
+
+    const bead = $("bead");
+    bead.style.opacity = 0;
+    const hopDur = DUR.word + DUR.dash;
+    HOPS.forEach((h, i) => {
+      const k = seg(t, h.at, hopDur, EASE.track);
+      const pt = draw($(h.path), k);
+      const next = HOPS[i + 1] ? HOPS[i + 1].at : 6.4;
+      if (t >= h.at && t < next) { bead.style.opacity = 1; bead.setAttribute("cx", pt.x); bead.setAttribute("cy", pt.y); }
+      $(h.node).classList.toggle("on", t >= h.at + hopDur && t < next + hopDur);
+      $(h.node).classList.toggle("is-ok", t >= next + hopDur && t < 7.6);
+    });
+    // The results branch draws in ink alongside the bead's trip to the stores.
+    draw($("a4"), seg(t, 4.9, hopDur, EASE.track));
+    $("o1").classList.toggle("is-ok", t >= 4.9 + hopDur);
+
+    // rejudge: the bead leaves the stores along the loop and re-enters the graders.
+    const lk = seg(t, 7.6, DUR.phrase, EASE.track);
+    const lp = draw($("loop"), lk);
+    if (t >= 7.6 && t < 9.2) { bead.style.opacity = 1; bead.setAttribute("cx", lp.x); bead.setAttribute("cy", lp.y); }
+    show($("rj"), t, 7.4);
+    $("o2").classList.toggle("on", t >= 7.4 && t < 8.2);
+    if (t >= 8.9 && t < 9.6) $("n2").classList.add("on");
+    if (t >= 9.6) $("n2").classList.add("is-ok");
+    if (t >= 7.6) $("n0").style.opacity = 1 - 0.55 * seg(t, 7.6, DUR.word);
+  },
+});
+</script>
+</body>
+</html>

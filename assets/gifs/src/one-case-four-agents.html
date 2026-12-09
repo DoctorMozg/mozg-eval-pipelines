@@ -1,0 +1,119 @@
+<!doctype html>
+<!--
+  README GIF: one case file runs on every driver. The band retypes `mzeval run --driver X` per agent
+  (the flag takes one driver per run); a trace carries the case to each driver, which reports canonical events.
+  Gold marks the one moving thing: the bead that carries the case. Render: ./render.sh one-case-four-agents
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>one-case-four-agents GIF</title>
+<link rel="stylesheet" href="kit/fonts.css">
+<link rel="stylesheet" href="kit/tokens.css">
+<link rel="stylesheet" href="video.css">
+<link rel="stylesheet" href="gif.css">
+<style>
+  .case { left: 0; top: 156px; inline-size: 640px; block-size: 432px; padding: 24px 32px; display: flex; flex-direction: column; gap: 6px; }
+  .case .g-label { margin-block-end: 12px; }
+  .case .g-code b { font-weight: 500; color: var(--read-text); }
+  .case .ind { padding-inline-start: 34px; }
+  .drv { left: 1052px; inline-size: 740px; block-size: 116px; padding: 0 28px; display: flex; align-items: center; gap: 24px; white-space: nowrap; }
+  .drv .who { display: flex; flex-direction: column; gap: 4px; }
+  .drv .g-title { font-size: 36px; line-height: 40px; }
+  .drv .g-code { font-size: 28px; line-height: 34px; color: var(--ink-dim); }
+  .drv .g-status { margin-inline-start: auto; font-size: 26px; }
+  .drv.on { border-color: var(--ink); }
+</style>
+</head>
+<body class="v-card">
+<div class="g-stage">
+  <div class="g-body">
+    <svg class="g-draw" viewBox="0 0 1792 744" width="1792" height="744">
+      <path id="t0" d="M640 372 C 860 372, 840 58, 1052 58" stroke="var(--ink)" stroke-width="3" fill="none"/>
+      <path id="t1" d="M640 372 C 860 372, 840 215, 1052 215" stroke="var(--ink)" stroke-width="3" fill="none"/>
+      <path id="t2" d="M640 372 H1052" stroke="var(--ink)" stroke-width="3" fill="none"/>
+      <path id="t3" d="M640 372 C 860 372, 840 529, 1052 529" stroke="var(--ink)" stroke-width="3" fill="none"/>
+      <path id="t4" d="M640 372 C 860 372, 840 686, 1052 686" stroke="var(--ink)" stroke-width="3" fill="none"/>
+      <circle id="bead" r="14" fill="var(--signal)" stroke="var(--bg)" stroke-width="4"/>
+    </svg>
+
+    <div class="g-box case" id="case">
+      <span class="g-label">case.mzeval.yaml</span>
+      <span class="g-code">schema: mzeval/2</span>
+      <span class="g-code">name: memory-note-fire</span>
+      <span class="g-code">kind: fire</span>
+      <span class="g-code">expect:</span>
+      <span class="g-code ind">skill: <b>memory-note</b></span>
+      <span class="g-code">execution:</span>
+      <span class="g-code ind">prompt: Remember this…</span>
+    </div>
+
+    <div class="g-box drv" id="d0" style="top:0"><span class="who"><span class="g-title">Claude Code</span><span class="g-code">claude -p</span></span><span class="g-status idle" id="s0">Waiting</span></div>
+    <div class="g-box drv" id="d1" style="top:157px"><span class="who"><span class="g-title">Codex CLI</span><span class="g-code">codex exec --json</span></span><span class="g-status idle" id="s1">Waiting</span></div>
+    <div class="g-box drv" id="d2" style="top:314px"><span class="who"><span class="g-title">OpenCode</span><span class="g-code">opencode run --standalone</span></span><span class="g-status idle" id="s2">Waiting</span></div>
+    <div class="g-box drv" id="d3" style="top:471px"><span class="who"><span class="g-title">Pi</span><span class="g-code">pi --mode json</span></span><span class="g-status idle" id="s3">Waiting</span></div>
+    <div class="g-box drv" id="d4" style="top:628px"><span class="who"><span class="g-title">Antigravity CLI</span><span class="g-code">agy … stream-json</span></span><span class="g-status idle" id="s4">Waiting</span></div>
+  </div>
+</div>
+<script src="/__ffkit/ffkit-page.js"></script>
+<script src="stage.js"></script>
+<script src="gif.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const PREFIX = "mzeval run evals/ --driver ";
+const NAMES = ["claude", "codex", "opencode", "pi", "agy"];
+// Driver i: its name is typed at `at`, the trace draws from `go`, events come back at `done`.
+const RUNS = NAMES.map((name, i) => {
+  const at = i ? 3.0 + 1.8 * (i - 1) : 0.3;
+  const go = i ? at + 0.5 : 2.1;
+  return { name, at, go, done: go + 0.75 };
+});
+G.start({
+  cmd: PREFIX + NAMES[0],
+  duration: 11,
+  steps: [
+    { at: 0, caption: "One case file, written once" },
+    { at: 2.1, caption: "Claude Code runs it in a temp HOME" },
+    { at: 3.0, caption: "Codex, OpenCode, Pi and Antigravity run the same file" },
+    { at: 9.8, caption: "Every driver reports the same canonical events" },
+  ],
+  render(t) {
+    const { seg, show, draw, DUR, EASE } = G;
+    // The first command types in full; later ones keep the prefix and retype only the driver name.
+    const cur = [...RUNS].reverse().find((r) => t >= r.at) || RUNS[0];
+    let typing;
+    if (cur === RUNS[0]) typing = G.type(s_cmd(), PREFIX + cur.name, t, cur.at);
+    else {
+      const n = Math.min(cur.name.length, Math.floor((t - cur.at) / 0.06));
+      s_cmd().textContent = PREFIX + cur.name.slice(0, n);
+      typing = n < cur.name.length;
+    }
+    document.querySelector(".g-cursor").style.opacity = t < 0.3 || typing ? 1 : 0;
+
+    show($("case"), t, 0.3);
+    RUNS.forEach((r, i) => show($("d" + i), t, 0.5 + i * 0.12));
+
+    const bead = $("bead");
+    bead.style.opacity = 0;
+    RUNS.forEach((r, i) => {
+      const k = seg(t, r.go, DUR.word + DUR.dash, EASE.track);
+      const p = draw($("t" + i), k);
+      if (t >= r.go && t < r.done) {
+        bead.style.opacity = 1;
+        bead.setAttribute("cx", p.x);
+        bead.setAttribute("cy", p.y);
+      }
+      const box = $("d" + i), st = $("s" + i);
+      const running = t >= r.go && t < r.done + 0.3;
+      const ok = t >= r.done + 0.3;
+      box.classList.toggle("on", running);
+      box.classList.toggle("is-ok", ok);
+      st.className = "g-status " + (ok ? "ok" : running ? "" : "idle");
+      st.textContent = ok ? "Events" : running ? "Running" : "Waiting";
+    });
+  },
+});
+function s_cmd() { return document.querySelector(".g-cmd"); }
+</script>
+</body>
+</html>
