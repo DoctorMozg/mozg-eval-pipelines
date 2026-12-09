@@ -345,7 +345,7 @@ Comparisons are paired per case. One run per case gets an exact McNemar test. Se
 ## CI
 
 ```yaml
-- uses: DoctorMozg/mozg-eval-pipelines@v0.2.2
+- uses: DoctorMozg/mozg-eval-pipelines@v0.3.0
   with:
     paths: evals
     driver: claude
@@ -414,7 +414,7 @@ Build and test a binary locally by substituting your target triple and the curre
 
 ```sh
 scripts/build-pyapp.sh x86_64-unknown-linux-gnu
-bash scripts/smoke-pyapp.sh dist/mzeval-0.2.2-x86_64-unknown-linux-gnu 0.2.2
+bash scripts/smoke-pyapp.sh dist/mzeval-0.3.0-x86_64-unknown-linux-gnu 0.3.0
 ```
 
 ## License
