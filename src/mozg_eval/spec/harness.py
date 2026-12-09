@@ -24,8 +24,8 @@ HARNESS_FILENAME = "harness.mzeval.yaml"
 HARNESS_SCHEMA = "mzeval-harness/1"
 
 type HarnessPart = Literal["instructions", "skills", "agents", "hooks", "mcp", "plugins"]
-type NativeDriver = Literal["claude", "codex", "opencode", "pi"]
-NATIVE_DRIVERS: tuple[NativeDriver, ...] = ("claude", "codex", "opencode", "pi")
+type NativeDriver = Literal["claude", "codex", "opencode", "pi", "agy"]
+NATIVE_DRIVERS: tuple[NativeDriver, ...] = ("claude", "codex", "opencode", "pi", "agy")
 # Entries a harness directory may hold besides its manifest; anything else is a typo.
 _ENTRIES = {"instructions", "skills", "agents", "hooks.json", "scripts", "native", "README.md"}
 _UNHASHED = {"__pycache__", "node_modules"}

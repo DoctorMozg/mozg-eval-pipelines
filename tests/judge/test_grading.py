@@ -220,7 +220,8 @@ class TestFamilies:
             ("anthropic:claude-sonnet-5-5", "anthropic"),
             ("openrouter:anthropic/claude-opus-5-5", "anthropic"),
             ("openai:gpt-5.5", "openai"),
-            ("google-gla:gemini-3-pro", None),
+            ("google-gla:gemini-3-pro", "google"),
+            ("mistral:mistral-large", None),
         ],
     )
     def test_family_comes_from_the_model_name(self, model: str, family: str | None) -> None:

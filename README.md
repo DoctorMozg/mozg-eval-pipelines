@@ -151,12 +151,13 @@ Each trial runs in a temp HOME so your own skills, hooks and settings don't leak
 
 <p align="center"><img src="assets/gifs/one-case-four-agents.gif" alt="One case file fans out to Claude Code, Codex CLI, OpenCode and Pi" width="100%"></p>
 
-| Agent       | `--driver` | How it runs                                                                     | Auth from the environment                                               |
-| ----------- | ---------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Claude Code | `claude`   | `claude -p` stream-json, with native skills, subagents and hooks                | `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`                        |
-| Codex CLI   | `codex`    | `codex exec --json` with the plugin installed into a temp `CODEX_HOME`          | `CODEX_API_KEY`                                                         |
-| OpenCode    | `opencode` | `opencode run --standalone --format json`, native skills, no subagents or hooks | provider keys such as `ANTHROPIC_API_KEY` (a saved login isn't visible) |
-| Pi          | `pi`       | `pi --mode json --no-session`, inferred skills, no subagents or hooks           | provider keys such as `ANTHROPIC_API_KEY` (a saved login isn't visible) |
+| Agent           | `--driver` | How it runs                                                                                    | Auth from the environment                                                                    |
+| --------------- | ---------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Claude Code     | `claude`   | `claude -p` stream-json, with native skills, subagents and hooks                               | `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`                                             |
+| Codex CLI       | `codex`    | `codex exec --json` with the plugin installed into a temp `CODEX_HOME`                         | `CODEX_API_KEY`                                                                              |
+| OpenCode        | `opencode` | `opencode run --standalone --format json`, native skills, no subagents or hooks                | provider keys such as `ANTHROPIC_API_KEY` (a saved login isn't visible)                      |
+| Pi              | `pi`       | `pi --mode json --no-session`, inferred skills, no subagents or hooks                          | provider keys such as `ANTHROPIC_API_KEY` (a saved login isn't visible)                      |
+| Antigravity CLI | `agy`      | `agy --input-format stream-json --output-format stream-json --sandbox`, native subagents/hooks | signed-in `agy` keyring, `GEMINI_API_KEY`, or `GOOGLE_CLOUD_PROJECT`+`GOOGLE_CLOUD_LOCATION` |
 
 When both `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` are set, Claude uses the API key. Codex skill activation is inferred from reads of `SKILL.md`. `--executable` points a driver at a specific binary.
 
@@ -172,7 +173,7 @@ my-harness/
   agents/<name>.md     frontmatter: name, description
   hooks.json           {"hooks": {"<Event>": [...]}}, Claude settings shape
   scripts/             reached from hooks as ${HARNESS_ROOT}/scripts/...
-  native/<claude|codex|opencode|pi>/   copied as is into that agent's config dir
+  native/<claude|codex|opencode|pi|agy>/   copied as is into that agent's config dir
   README.md            optional
 ```
 
@@ -186,7 +187,7 @@ mcp:
   wiki: { url: "https://wiki.example.com/mcp", headers: { Authorization: "Bearer ${WIKI_TOKEN}" } }
 ```
 
-An `mcp` entry is `{command, args, env}` (stdio) or `{url, headers}` (HTTP). `${VAR}` in `env` and `headers` is filled from the environment when a trial starts. An unset variable stops the run with an error naming it, so harness files never hold secrets. In `native/`, the agent's settings.json, config.toml, opencode.json or mcp.json is merged with what mzeval writes, not replaced. Dotfiles are ignored. `mzeval lint` validates harness folders as well as cases, and `mzeval schema --harness` prints the manifest schema.
+An `mcp` entry is `{command, args, env}` (stdio) or `{url, headers}` (HTTP). `${VAR}` in `env` and `headers` is filled from the environment when a trial starts. An unset variable stops the run with an error naming it, so harness files never hold secrets. In `native/`, the agent's settings.json, config.toml, opencode.json, mcp.json, hooks.json or mcp_config.json is merged with what mzeval writes, not replaced. Dotfiles are ignored. `mzeval lint` validates harness folders as well as cases, and `mzeval schema --harness` prints the manifest schema.
 
 ### A/B runs
 
@@ -210,16 +211,16 @@ mzeval scorecard <run-id> --harness none --harness my-rules   # per criterion
 
 ### What each driver does with a harness
 
-| Part         | Claude Code                                    | Codex CLI (0.169)                                             | OpenCode 2 (2.3.0)                                      | Pi (1.5.2)                                 |
-| ------------ | ---------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------ |
-| instructions | `~/.claude/rules/<file>`                       | `$CODEX_HOME/AGENTS.md`, concatenated                         | `~/.config/opencode/AGENTS.md`                          | agent dir `AGENTS.md`                      |
-| skills       | `~/.claude/skills/`                            | `$HOME/.agents/skills`                                        | `skills/`                                               | agent dir `skills/`, passed with `--skill` |
-| agents       | `~/.claude/agents/`                            | `$CODEX_HOME/agents/<name>.toml`                              | `agents/<name>.md`, `mode: subagent`                    | not supported                              |
-| hooks        | merged into settings.json                      | `$CODEX_HOME/hooks.json`, run through mzeval's capture script | not supported, use `native/opencode/plugins/`           | not supported                              |
-| MCP          | `.claude.json` `mcpServers`, workspace trusted | `config.toml` `mcp_servers`, workspace trusted                | `opencode.json` `mcp.servers`, HTTP gets `oauth: false` | `mcp.json` plus `-e builtin:mcp`           |
-| load check   | yes                                            | no                                                            | no                                                      | no                                         |
+| Part         | Claude Code                                    | Codex CLI (0.169)                                             | OpenCode 2 (2.3.0)                                      | Pi (1.5.2)                                 | Antigravity CLI (1.5.27)                                           |
+| ------------ | ---------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------ |
+| instructions | `~/.claude/rules/<file>`                       | `$CODEX_HOME/AGENTS.md`, concatenated                         | `~/.config/opencode/AGENTS.md`                          | agent dir `AGENTS.md`                      | `~/.gemini/config/AGENTS.md`, concatenated                         |
+| skills       | `~/.claude/skills/`                            | `$HOME/.agents/skills`                                        | `skills/`                                               | agent dir `skills/`, passed with `--skill` | `~/.gemini/config/skills/`                                         |
+| agents       | `~/.claude/agents/`                            | `$CODEX_HOME/agents/<name>.toml`                              | `agents/<name>.md`, `mode: subagent`                    | not supported                              | `~/.gemini/config/agents/<name>.md`, `subagent: true`              |
+| hooks        | merged into settings.json                      | `$CODEX_HOME/hooks.json`, run through mzeval's capture script | not supported, use `native/opencode/plugins/`           | not supported                              | `~/.gemini/config/hooks.json`, run through mzeval's capture script |
+| MCP          | `.claude.json` `mcpServers`, workspace trusted | `config.toml` `mcp_servers`, workspace trusted                | `opencode.json` `mcp.servers`, HTTP gets `oauth: false` | `mcp.json` plus `-e builtin:mcp`           | `~/.gemini/config/mcp_config.json` `mcpServers`                    |
+| load check   | yes                                            | no                                                            | no                                                      | no                                         | no                                                                 |
 
-- **Load check.** On Claude Code the session's `init` line must list every skill and agent and show every MCP server `connected`. Otherwise the trial ends in error: `harness <name> didn't load: skill x, MCP server y (failed)`. The other three agents don't report what they loaded (`codex exec --json` doesn't, for one), so a harness there is written but not confirmed.
+- **Load check.** On Claude Code the session's `init` line must list every skill and agent and show every MCP server `connected`. Otherwise the trial ends in error: `harness <name> didn't load: skill x, MCP server y (failed)`. The other drivers don't report what they loaded (`codex exec --json` doesn't, for one), so a harness there is written but not confirmed.
 - **Instruction scoping.** `paths:` frontmatter keeps working only on Claude Code. The other drivers load every instruction always and log a warning.
 - **OpenCode** needs OpenCode 2. The case's tool permissions are appended after the harness's, so they win. OpenCode 2 hooks are TypeScript plugins, hence `native/opencode/plugins/`.
 - **Pi** runs with `-ne`, so `native/pi/extensions/*` load with `-e`. A harness with agents or hooks can't run on Pi.
@@ -378,7 +379,7 @@ Only `sqlite:` and `file://` are accepted so far.
 
 ```mermaid
 flowchart LR
-    D["drivers<br/>claude, codex, opencode, pi"] --> E["canonical events<br/>events.jsonl"]
+    D["drivers<br/>claude, codex, opencode, pi, agy"] --> E["canonical events<br/>events.jsonl"]
     E --> G["graders<br/>deterministic, then judge"]
     G --> S["stats<br/>Wilson, McNemar, bootstrap"]
     S --> R["SQLite and disk stores"]

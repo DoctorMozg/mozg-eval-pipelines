@@ -91,7 +91,11 @@ class JudgeSetupError(ValueError):
 
 
 # Model families by a name fragment; the vendor prefix alone misses openrouter:anthropic/...
-_FAMILIES = {"anthropic": ("anthropic", "claude"), "openai": ("openai", "gpt-", "codex")}
+_FAMILIES = {
+    "anthropic": ("anthropic", "claude"),
+    "openai": ("openai", "gpt-", "codex"),
+    "google": ("google", "gemini"),
+}
 
 
 def model_family(model: str) -> str | None:

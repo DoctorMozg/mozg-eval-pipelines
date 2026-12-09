@@ -142,7 +142,7 @@ class TestErrors:
             f"{root / 'hooks.json'}:1: hooks.json holds "
             '{"hooks": {"<Event>": [...]}}, as Claude settings do',
             f"{root / 'native/cursor'}: native overlays are folders named "
-            "claude, codex, opencode, pi",
+            "claude, codex, opencode, pi, agy",
         ]
 
     def test_missing_plugin_is_reported(self, loader: HarnessLoader, build: Build) -> None:

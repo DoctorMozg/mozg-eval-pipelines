@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from mozg_eval import __version__
+from mozg_eval.drivers.agy import AgyDriver
 from mozg_eval.drivers.claude import ClaudeDriver
 from mozg_eval.drivers.codex import CodexDriver
 from mozg_eval.drivers.opencode import OpenCodeDriver
@@ -19,7 +20,7 @@ from mozg_eval.spec.models import Case
 app = typer.Typer(
     name="mzeval",
     help="Run evals for a coding agent's setup, a plugin or a whole harness, on Claude Code, "
-    "Codex, Pi and OpenCode.",
+    "Codex, Pi, OpenCode and Antigravity (agy).",
     no_args_is_help=True,
 )
 
@@ -29,17 +30,25 @@ class DriverName(StrEnum):
     codex = "codex"
     opencode = "opencode"
     pi = "pi"
+    agy = "agy"
 
 
-DRIVERS: dict[DriverName, type[ClaudeDriver | CodexDriver | OpenCodeDriver | PiDriver]] = {
+DRIVERS: dict[
+    DriverName, type[ClaudeDriver | CodexDriver | OpenCodeDriver | PiDriver | AgyDriver]
+] = {
     DriverName.claude: ClaudeDriver,
     DriverName.codex: CodexDriver,
     DriverName.opencode: OpenCodeDriver,
     DriverName.pi: PiDriver,
+    DriverName.agy: AgyDriver,
 }
 
 # The model family each driver's agent runs on, for the judge self-preference warning.
-DRIVER_FAMILIES = {DriverName.claude: "anthropic", DriverName.codex: "openai"}
+DRIVER_FAMILIES = {
+    DriverName.claude: "anthropic",
+    DriverName.codex: "openai",
+    DriverName.agy: "google",
+}
 
 import_app = typer.Typer(help="Convert cases from other eval tools.", no_args_is_help=True)
 app.add_typer(import_app, name="import")

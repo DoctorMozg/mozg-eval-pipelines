@@ -9,7 +9,7 @@ inputs:
     description: Case files or directories, one per line.
     required: true
   driver:
-    description: The agent to run (claude, codex, opencode, pi).
+    description: The agent to run (claude, codex, opencode, pi, agy).
     default: claude
   threshold:
     description: Pass rate each case needs, from 0.01 to 1.0.

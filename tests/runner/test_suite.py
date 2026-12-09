@@ -288,6 +288,31 @@ class TestRunCommand:
         stores.results.close()
         assert trial.driver == "codex"
 
+    def test_agy_driver_runs_through_the_cli(
+        self, suite: Path, fake_agent: Path, tmp_path: Path
+    ) -> None:
+        manifest = tmp_path / "plugins" / "mz-memory" / ".claude-plugin" / "plugin.json"
+        manifest.parent.mkdir()
+        manifest.write_text('{"name": "mz-memory"}')
+        case = suite / "case.mzeval.yaml"
+        fixture = SKILL_FIRE.with_name("agy_skill_fire.jsonl")
+        case.write_text(
+            case.read_text()
+            .replace("skill: memory-note", "skill: probe-skill")
+            .replace(str(SKILL_FIRE), str(fixture))
+        )
+        argv = ["run", str(suite), "--runs", "1", "--driver", "agy"]
+
+        result = CliRunner().invoke(app, [*argv, "--executable", str(fake_agent)])
+
+        assert result.exit_code == 0, result.output
+        assert "PASS remember-decision #1: ok, skills: probe-skill, n/a" in result.output
+        stores = open_stores(StorageConfig.load(tmp_path, env={}))
+        (run,) = stores.results.list_runs("local")
+        (trial,) = stores.results.list_trials("local", run.id)
+        stores.results.close()
+        assert trial.driver == "agy"
+
     @pytest.mark.parametrize(("driver", "cost"), [("opencode", "$0.0011"), ("pi", "$0.0003")])
     def test_driver_without_a_sandbox_runs_a_skill_case(
         self, suite: Path, fake_agent: Path, tmp_path: Path, driver: str, cost: str
