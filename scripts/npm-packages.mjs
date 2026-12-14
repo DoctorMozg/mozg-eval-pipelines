@@ -20,7 +20,7 @@ export const TARGETS = {
 
 const common = (version) => ({
   version,
-  license: "Apache-2.0",
+  license: "MIT",
   homepage: REPO,
   // npm provenance rejects a publish whose repository differs from the workflow's repo.
   repository: { type: "git", url: `git+${REPO}.git` },
@@ -30,7 +30,7 @@ function writePackage(dir, manifest, readme) {
   mkdirSync(join(dir, "bin"), { recursive: true });
   writeFileSync(join(dir, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   writeFileSync(join(dir, "README.md"), readme);
-  for (const file of ["LICENSE", "NOTICE"]) copyFileSync(join(ROOT, file), join(dir, file));
+  copyFileSync(join(ROOT, "LICENSE"), join(dir, "LICENSE"));
 }
 
 export function layOut(version, binaries, out) {
