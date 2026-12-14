@@ -6,12 +6,12 @@
   <a href="https://github.com/DoctorMozg/mozg-eval-pipelines/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/DoctorMozg/mozg-eval-pipelines/ci.yml?branch=main&amp;label=CI&amp;logo=github&amp;style=flat" alt="CI" /></a>
   <a href="https://pypi.org/project/mozg-eval/"><img src="https://img.shields.io/pypi/v/mozg-eval?label=PyPI&amp;logo=pypi&amp;style=flat" alt="PyPI version" /></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.13%2B-1D5EAA?style=flat&amp;logo=python" alt="Python: 3.13+" /></a>
-  <a href="#drivers"><img src="https://img.shields.io/badge/drivers-4-6445A3?style=flat" alt="drivers: 4" /></a>
+  <a href="#drivers"><img src="https://img.shields.io/badge/drivers-5-6445A3?style=flat" alt="drivers: 5" /></a>
   <a href="#ab-runs"><img src="https://img.shields.io/badge/A%2FB%20evals-126B67?style=flat" alt="A/B evals" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1D5EAA?style=flat" alt="License: MIT" /></a>
 </p>
 
-A vendor-neutral eval runner for coding-agent setups. It tests a plugin or a whole harness (instructions, skills, subagents, hooks and MCP servers). One case file runs on Claude Code, Codex CLI, OpenCode and Pi and answers three questions: does the right skill fire (and stay silent on near-misses), does the agent do the job once it fires, and is the setup better than the agent without it. The CLI is `mzeval`. Python 3.13, Apache-2.0.
+A vendor-neutral eval runner for coding-agent setups. It tests a plugin or a whole harness (instructions, skills, subagents, hooks and MCP servers). One case file runs on Claude Code, Codex CLI, OpenCode, Pi and Antigravity CLI and answers three questions: does the right skill fire (and stay silent on near-misses), does the agent do the job once it fires, and is the setup better than the agent without it. The CLI is `mzeval`. Python 3.13, MIT.
 
 <p align="center"><img src="assets/gifs/three-questions.gif?v=2" alt="Three questions one case file answers: trigger, task and uplift" width="100%"></p>
 
@@ -58,7 +58,7 @@ The default replays recorded Haiku sessions through a stand-in `claude`, so it c
 
 ## Status
 
-Phase A, the local runner, is built: spec and `lint`, the 1.1 importer, the four drivers, deterministic graders, the PydanticAI judge (checklists, named criteria with scales, diff focus), stats, ablation, harness A/B runs and import, `scorecard` and `pairwise`, `plan`, the static report, JUnit, the GitHub Action and `--push`.
+Phase A, the local runner, is built: spec and `lint`, the 1.1 importer, the five drivers, deterministic graders, the PydanticAI judge (checklists, named criteria with scales, diff focus), stats, ablation, harness A/B runs and import, `scorecard` and `pairwise`, `plan`, the static report, JUnit, the GitHub Action and `--push`.
 
 Not built yet:
 
