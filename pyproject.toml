@@ -7,8 +7,8 @@ name = "mozg-eval"
 version = "0.3.0"
 description = "Vendor-neutral evals for coding-agent plugins and skills"
 dynamic = ["readme"]
-license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE"]
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
   "alembic>=1.20.1,<2",
