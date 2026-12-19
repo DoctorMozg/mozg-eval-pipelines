@@ -67,12 +67,11 @@ def replay(cases: Mapping[str, History], *, focused: bool) -> Metrics:
         previous: set[str] = set()
         for index, findings in enumerate(revisions):
             blockers: set[str] = set()
-            unrelated: set[str] = set()
+            related: set[str] = set()
             for item in findings:
                 carry = item.defect in previous
-                outside = index > 0 and not (item.changed or item.regression or carry)
-                if outside and not item.critical:
-                    unrelated.add(item.defect)
+                if item.changed or item.regression or carry or item.critical:
+                    related.add(item.defect)
                 if (
                     not focused
                     or carry
@@ -81,11 +80,11 @@ def replay(cases: Mapping[str, History], *, focused: bool) -> Metrics:
                     or (item.changed and not item.duplication)
                 ):
                     blockers.add(item.defect)
-            result.unrelated_blockers += len(unrelated & blockers)
             result.missed_serious += len({f.defect for f in findings if f.serious} - blockers)
             if index == 0:
                 result.first_pass += int(not blockers)
             else:
+                result.unrelated_blockers += len(blockers - related)
                 result.extra_revisions += 1
                 result.four_plus += int(index == 3)
                 if index == 1:

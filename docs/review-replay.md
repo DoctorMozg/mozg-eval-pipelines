@@ -15,6 +15,10 @@ Each tuple represents one reviewed revision. Repeated IDs identify variants of t
 
 ## Reading the counts
 
-Divide `first_pass` and `four_plus` by `units`. `extra_revisions` counts all visits after the initial review. Divide `first_repairs` by `repaired_units` to measure original blockers closed on the first observed repair, even if a new issue appears. Exhausted histories without acceptance count as `unresolved`.
+Divide `first_pass` and `four_plus` by `units`. `extra_revisions` counts all visits after the initial review. Exhausted histories without acceptance count as `unresolved`.
 
-`unrelated_blockers` counts new ordinary blockers outside repair changes. `missed_serious` compares decisions with independently assigned serious labels on visited revisions. Both count unique defects per revision. A zero cannot rule out unrecorded defects. This small, deliberately difficult sample isn't a production acceptance rate.
+`repaired_units` counts units that reached a first repair. `first_repairs` counts those that cleared **all** original blockers on that repair, even if a new issue appeared. The legacy policy scored 3/5 and the focused policy 2/4. The focused policy accepted Artivideo fixtures immediately, so both scored 2/4 on the four units that reached repair under both policies.
+
+`unrelated_blockers` counts blockers outside the repair. If any report for the same defect marks it as changed, a regression or critical, or if the defect carried over from the previous review, it cannot count as unrelated. `missed_serious` counts defects labeled serious that the policy let through. Both metrics count each defect once per visited revision.
+
+Deferring duplication saved both visits, one in Weft and one in Artivideo fixtures. No historical finding has `changed=False`, so these cases cannot show the effect of narrowing repair scope. A zero cannot rule out unrecorded defects. This small, deliberately difficult sample isn't a production acceptance rate.
