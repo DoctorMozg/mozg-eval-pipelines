@@ -27,6 +27,39 @@ def test_repair_scope_and_repeated_findings() -> None:
     assert new.first_repairs == 1
 
 
+@pytest.mark.parametrize("focused", [False, True])
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    "blocker",
+    [
+        Finding("warning"),
+        Finding("warning", changed=False, regression=True),
+        Finding("warning", changed=False, critical=True),
+    ],
+    ids=["changed", "regression", "critical"],
+)
+def test_mixed_labels_block_without_counting_as_unrelated(
+    blocker: Finding, reverse: bool, focused: bool
+) -> None:
+    ordinary = Finding("warning", changed=False)
+    repair = (blocker, ordinary) if reverse else (ordinary, blocker)
+    result = replay({"example": ((Finding("parse"),), repair, ())}, focused=focused)
+    assert result.extra_revisions == 2
+    assert result.unrelated_blockers == 0
+
+
+@pytest.mark.parametrize(
+    ("finding", "first_repairs"),
+    [(Finding("parse", changed=False), 0), (Finding("overflow", changed=False, critical=True), 1)],
+    ids=["carried", "new-critical"],
+)
+def test_focused_repair_blocks_unchanged_findings(finding: Finding, first_repairs: int) -> None:
+    result = replay({"example": ((Finding("parse"),), (finding,), ())}, focused=True)
+    assert result.extra_revisions == 2
+    assert result.first_repairs == first_repairs
+    assert result.unrelated_blockers == 0
+
+
 def test_missing_revision_is_not_a_pass() -> None:
     with pytest.raises(ValueError, match="missing"):
         replay({"missing": ()}, focused=True)
